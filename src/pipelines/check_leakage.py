@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.transfermarkt import load_tables
-from src.features.registry import ALL_FEATURES, CLUB, EAFC, F0, NOT_FEATURES, PLAYER_SEASON, TRANSFERS
+from src.features.registry import ALL_FEATURES, CLUB, EAFC, F0, NOT_FEATURES, PLAYER_SEASON, ROLES, TRANSFERS
 from src.pipelines.build_transfers_multiseason import (KEY, LABEL_DAYS, MV_LAG_DAYS, SPLIT_BY_SEASON)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +65,8 @@ def load() -> dict:
         "funnel": pd.read_csv(OUT / "transfer_funnel_multiseason.csv"),
         "ea": pd.read_csv(OUT / EAFC, parse_dates=["ea_update_date"]),
         "ea_link": pd.read_csv(ROOT / "data/interim/eafc_tm_link.csv"),
+        "roles": pd.read_csv(OUT / ROLES, parse_dates=["transfer_date", "role_ea_update", "dest_role_last_game",
+                                                        "dest_role_mv_last_date"]),
         "tm": load_tables(RAW / "transfermarkt"),
     }
 
@@ -232,15 +234,32 @@ def check_eafc(r: Report, t: pd.DataFrame, ea: pd.DataFrame, link: pd.DataFrame)
     r.add(g, "EA coverage of the transfers", "INFO", f"{m.ea_available.mean():.1%}")
 
 
-def check_registry(r: Report, t: pd.DataFrame, ps: pd.DataFrame, club: pd.DataFrame, ea: pd.DataFrame) -> None:
+def check_roles(r: Report, t: pd.DataFrame, roles: pd.DataFrame) -> None:
+    g = "roles (E6)"
+    m = t[KEY + ["feature_season"]].merge(roles, on=KEY, how="left", indicator=True)
+    r.add(g, "every transfer has exactly one role-feature row",
+          len(m) == len(t) and bool(m._merge.eq("both").all()) and not roles.duplicated(KEY).any())
+    cutoff = pd.to_datetime((m.feature_season + 1).astype(str) + "-05-15")
+    ok = m.role_ea_update.isna() | (m.role_ea_update <= cutoff)
+    r.add(g, "role from an EA update on or before 15 May before the window", bool(ok.all()), f"{(~ok).sum()} violations")
+    ok = m.dest_role_last_game.isna() | (m.dest_role_last_game < m.transfer_date)
+    r.add(g, "role features: last destination game counted is before the transfer", bool(ok.all()))
+    ok = m.dest_role_mv_last_date.isna() | (m.dest_role_mv_last_date <= m.transfer_date - pd.Timedelta(days=MV_LAG_DAYS))
+    r.add(g, f"role features: valuations dated >= {MV_LAG_DAYS} days before the transfer", bool(ok.all()))
+    r.add(g, "coverage", "INFO", ", ".join(f"{c} {roles[c].notna().mean():.0%}" for c in ["role", "dest_role_fte", "dest_role_mv_rank"]))
+
+
+def check_registry(r: Report, t: pd.DataFrame, ps: pd.DataFrame, club: pd.DataFrame, ea: pd.DataFrame,
+                   roles: pd.DataFrame) -> None:
     g = "registry"
-    cols = {TRANSFERS: set(t.columns), PLAYER_SEASON: set(ps.columns), CLUB: set(club.columns), EAFC: set(ea.columns)}
+    cols = {TRANSFERS: set(t.columns), PLAYER_SEASON: set(ps.columns), CLUB: set(club.columns), EAFC: set(ea.columns),
+            ROLES: set(roles.columns)}
     missing = [c for c, f in ALL_FEATURES.items() if c not in cols[f.table]]
     r.add(g, "every registered feature exists in its table", not missing, ", ".join(missing))
     bad = sorted(set(ALL_FEATURES) & set(NOT_FEATURES))
     r.add(g, "no label, post-transfer or selection column is registered as a feature", not bad, ", ".join(bad))
     r.add(g, "every registered feature has a time window", all(f.window for f in ALL_FEATURES.values()))
-    other = sorted((set(t.columns) | set(ps.columns) | set(club.columns) | set(ea.columns))
+    other = sorted((set(t.columns) | set(ps.columns) | set(club.columns) | set(ea.columns) | set(roles.columns))
                    - set(ALL_FEATURES) - set(NOT_FEATURES))
     r.add(g, "unregistered columns (identifiers etc.; not usable as inputs)", "INFO", ", ".join(other))
 
@@ -305,7 +324,8 @@ def main(demo: bool = True) -> int:
     check_windows(r, t, la, tm)
     check_club_features(r, t, d["club"], la, tm)
     check_eafc(r, t, d["ea"], d["ea_link"])
-    check_registry(r, t, ps, d["club"], d["ea"])
+    check_roles(r, t, d["roles"])
+    check_registry(r, t, ps, d["club"], d["ea"], d["roles"])
     report_selection(r, d["funnel"])
 
     table = r.table()

@@ -18,6 +18,8 @@ Files:
 - feature_windows.csv: the feature registry (every column, its role and its time window).
 - leakage_checks.csv: the full check table, including the checks that need the raw tables.
 - market_value_one_year_later.csv: ONLY for the leakage demo; never a feature.
+- role_k_selection.csv, role_profiles.csv, role_m1_agreement.csv: the EA role clustering (D29):
+  stability per k, each role's profile, and the comparison with milestone 1's Wyscout roles.
 """
 
 from __future__ import annotations
@@ -27,9 +29,12 @@ import pandas as pd
 
 from src.data.download_data import download_all, download_eafc
 from src.features.club_features import AUDIT_COLUMNS as CLUB_AUDIT
-from src.features.registry import CLUB, CLUB_FEATURES, CONTEXT, EA_FEATURES, EAFC, F0, FLAGS, NOT_FEATURES
+from src.features.eafc_roles import AUDIT_COLUMNS as ROLE_AUDIT
+from src.features.registry import (CLUB, CLUB_FEATURES, CONTEXT, EA_FEATURES, EAFC, F0, FLAGS, NOT_FEATURES,
+                                   ROLE_FEATURES, ROLES)
 from src.pipelines import build_club_features as bcf
 from src.pipelines import build_eafc_features as bea
+from src.pipelines import build_eafc_roles as ber
 from src.pipelines import build_player_season_features as bps
 from src.pipelines import build_transfers_multiseason as btm
 from src.pipelines import check_leakage
@@ -46,6 +51,7 @@ def feature_windows() -> pd.DataFrame:
             + [{"column": c, "role": "context", "table": f.table, "window": f.window} for c, f in CONTEXT.items()]
             + [{"column": c, "role": "club feature", "table": f.table, "window": f.window} for c, f in CLUB_FEATURES.items()]
             + [{"column": c, "role": "EA feature", "table": f.table, "window": f.window} for c, f in EA_FEATURES.items()]
+            + [{"column": c, "role": "role feature", "table": f.table, "window": f.window} for c, f in ROLE_FEATURES.items()]
             + [{"column": c, "role": "not a feature", "table": "", "window": w} for c, w in NOT_FEATURES.items()])
     return pd.DataFrame(rows)
 
@@ -71,6 +77,8 @@ def main() -> None:
         bcf.main()
     if not (btm.OUT / EAFC).exists():
         bea.main()
+    if not (btm.OUT / ROLES).exists():
+        ber.main(k_table=True)
     if check_leakage.main(demo=False) != 0:
         raise SystemExit("Leakage checks failed: fix them before exporting the hand-in data.")
 
@@ -79,22 +87,26 @@ def main() -> None:
     split = pd.read_csv(btm.OUT / "split_multiseason.csv", parse_dates=["transfer_date"])
     club = pd.read_csv(btm.OUT / CLUB, parse_dates=["transfer_date"])
     ea = pd.read_csv(btm.OUT / EAFC).drop(columns=["ea_player_id", "ea_fifa_version"])
+    roles = pd.read_csv(btm.OUT / ROLES, parse_dates=["transfer_date"])
     data = (t.merge(ps, on=PS_KEY, how="left", validate="one_to_one")
              .merge(club, on=btm.KEY, how="left", validate="one_to_one")
              .merge(ea, on=PS_KEY, how="left", validate="one_to_one")
+             .merge(roles, on=btm.KEY, how="left", validate="one_to_one")
              .merge(split[btm.KEY + ["split"]], on=btm.KEY, how="left", validate="one_to_one"))
     if data.split.isna().any():
         raise ValueError("some transfers are not in split_multiseason.csv")
     data = data.sort_values(["feature_season", "transfer_date", "player_id"]).reset_index(drop=True)
 
     columns = (ID_COLUMNS + ["split", "y"] + list(F0) + list(FLAGS) + list(CONTEXT) + list(CLUB_FEATURES)
-               + list(EA_FEATURES) + AUDIT_COLUMNS + CLUB_AUDIT + ["ea_update_date"])
+               + list(EA_FEATURES) + list(ROLE_FEATURES) + AUDIT_COLUMNS + CLUB_AUDIT + ["ea_update_date"] + ROLE_AUDIT)
     HANDIN.mkdir(parents=True, exist_ok=True)
     data[columns].to_csv(HANDIN / "transfers.csv", index=False)
     pd.read_csv(btm.OUT / "transfer_funnel_multiseason.csv").to_csv(HANDIN / "funnel.csv", index=False)
     feature_windows().to_csv(HANDIN / "feature_windows.csv", index=False)
     pd.read_csv(btm.OUT / "leakage_checks.csv").to_csv(HANDIN / "leakage_checks.csv", index=False)
     market_value_after(data).to_csv(HANDIN / "market_value_one_year_later.csv", index=False)
+    for name in ["role_k_selection.csv", "role_profiles.csv", "role_m1_agreement.csv"]:   # D29, small summaries
+        pd.read_csv(btm.OUT / name).to_csv(HANDIN / name, index=False)
 
     sizes = {p.name: p.stat().st_size for p in sorted(HANDIN.glob("*.csv"))}
     print(f"\nWrote {len(sizes)} files to {HANDIN} ({sum(sizes.values()) / 1e3:.0f} KB):")

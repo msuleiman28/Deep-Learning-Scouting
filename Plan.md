@@ -128,6 +128,7 @@ tuning anything on the test set.
 | M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ✅ all four done (2026-12-01): **E3 beats the bar** (0.0678 ± 0.0010, D25); E5 kept by decision (D24); E4 and E2 no gain (D26, D27) |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, label bin, squad features, value rank, over-/underestimation (COVID flag: not possible, 0 for every test transfer) | 4 | ✅ notebook section 8: **E3 test MSE 0.0634 ± 0.0009, beats the bar** (D28, 2026-12-01) |
 | M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), sections 7 and 8 done (all experiments, test evaluation, error analysis); worksheet exercises E1 – E9 and the student guide's requirements all covered and mapped in tables at the top (2026-12-01 additions: E1 with 5 training + 5 validation decoded examples, E3 training log, learning-rate check 5.7, smallest meaningful difference, combined run table 7.5 with train MSE and the M1 model as the guide's R0, error analysis on validation and test side by side, Colab note); notebook runs top to bottom in ~80 s (2026-12-01); the report to come |
+| M2.13 | **Second clustering: player roles from EA FC** (every season, every squad): profile-shape k-means per EA position (D29), fitted on training seasons; role-level competition features; experiment E6. `python -m src.pipelines.build_eafc_roles --k-table`; checked by `check_leakage` (32 checks) and live in the notebook (section 7.5) | 1, 3 | ✅ roles stable and nameable (DF 5, MF 6, FW 4 + GK); **E6 no gain over E3**, validation only (2026-12-01) |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -154,6 +155,7 @@ the verdict; each log row names its reference run):
 | 2 | E3 ✅ | + club and fit features (M2.9) | R1 = R0 + `subs_flag` (D24) | new information: the destination club |
 | 3 | E4 ✅ | + EA FC features (M2.8), with a "source available" flag | E3 (D25) | new information: richer player description |
 | 4 | E2 ✅ | E2a: Lasso vs linear regression on **all** features (α chosen inside the training seasons, as for ridge, D21); E2b: weight decay (AdamW) on **E3**, chosen on the stopping set. Run on the rich feature sets instead of M1 model / R0 (team decision, D27) | linear regression, all features / E3 | a diagnostic now: which features carry the little signal there is |
+| 5 | E6 ✅ | + role-level competition (EA roles, D29); validation only, added after the test look | E3 | finer competition: does the role matter more than the broad position? |
 
 **M2.1 / M2.2 results (2026-11-18):**
 - **Rule:** milestone 1's funnel per season window; "big-5 selling player" =
@@ -244,6 +246,51 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D29. Second clustering: player roles from EA FC, and E6** (2026-12-01):
+  - **Why:** the fit features carry E3's signal but compare a player only
+    within 4 broad positions. Roles from EA exist for every season and
+    every squad (milestone 1's Wyscout roles cover 2017/18 only). Done in
+    milestone 2 because the guide limits the final submission to
+    finishing touches.
+  - **Method** (`src/features/eafc_roles.py`):
+    - **Population:** every regular player-season (≥ 450 league
+      minutes, any league) matched to EA: 34,627 player-seasons. The EA
+      link was extended with pass 1 (date of birth + name) to the
+      destination squads' regulars, +6,370 players.
+    - **Position per season** from EA's position list, not the 2026
+      Transfermarkt snapshot.
+    - **Profile shape:** attributes standardised within the edition and
+      the position, then each player's own mean subtracted. Without that
+      the clusters sorted players by quality (Messi, Kane, Lewandowski and
+      Salah in one cluster).
+    - **k-means** per position (seed 42, 20 starts), fitted on the
+      training seasons; other seasons are assigned to the nearest
+      centre.
+    - **k:** the largest stable k (bootstrap ARI 0.915 / 0.891 / 0.891;
+      the next k drops to 0.69 for DF and 0.83 for FW; k = 6 was the
+      largest tested for MF). That gives DF 5, MF 6, FW 4, plus one
+      goalkeeper role. Roles are named by anchor players.
+  - **Roles:**
+    - DF: overlapping full-back (Alba), playmaking full-back (Alaba),
+      ball-playing centre-back (Hummels), defensive centre-back (Ramos),
+      aerial centre-back (Zouma)
+    - MF: creative (De Bruyne), deep playmaker (Kroos), holding
+      (Busquets), ball-winning (Kanté), box-to-box (Goretzka), wide
+      (Cuadrado)
+    - FW: creative forward (Messi), penalty-box striker (Lewandowski),
+      wide forward (Salah), pace-and-power striker (Vardy)
+  - **Agreement with milestone 1's Wyscout roles** (2017/18): modest,
+    ARI 0.20 / 0.14 / 0.20. Broad lines agree, detail differs: EA rates
+    ability, Wyscout counts actions shaped by team possession (D14).
+  - **E6 = E3 + `dest_role_fte`, `dest_role_mv_rank`:** 0.0677 ± 0.0006 vs
+    0.0678, difference −0.0000 (−0.0008 to +0.0007): **no gain**. The
+    linear model agrees. With ~1–2 regulars per role, the role rank says
+    less than the position rank (r 0.19 vs 0.28), and "nobody in his
+    role" doesn't raise playing time on average (0.48 vs 0.48).
+  - **Test:** validation only. E6 was added after the test look (team
+    decision), so it is not in the test table. E3 stays the best model.
+    The roles stay as a description for scouts: who a player is, and
+    where a squad is thin.
 - **D28. Test-season evaluation (M2.11), done once** (2026-12-01):
   - **Protocol (team decision):** the validated models, trained on the
     training seasons only (no refit on train + val). The networks are

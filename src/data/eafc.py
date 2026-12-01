@@ -56,7 +56,7 @@ WORK_RATE = {"Low": 0, "Medium": 1, "High": 2}
 FEATURE_COLUMNS = ["ea_" + c for c in RATINGS + OTHER] + ["ea_work_rate_att", "ea_work_rate_def", "ea_available"]
 
 ID_COLUMNS = ["player_id", "fifa_version", "fifa_update", "update_as_of", "short_name", "long_name", "dob",
-              "club_name", "league_name", "work_rate"]
+              "club_name", "league_name", "work_rate", "player_positions"]
 
 
 def load_eafc(ea_dir: str | Path) -> pd.DataFrame:

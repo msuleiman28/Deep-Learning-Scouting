@@ -24,6 +24,7 @@ TRANSFERS = "transfers_multiseason.csv"
 PLAYER_SEASON = "player_season_features.csv"
 CLUB = "transfer_club_features.csv"
 EAFC = "player_season_eafc.csv"
+ROLES = "transfer_role_features.csv"
 
 # F0, the player-only features (Plan.md, milestone 2 definitions; D19, D20).
 F0: dict[str, Feature] = {
@@ -73,7 +74,15 @@ EA_FEATURES: dict[str, Feature] = {
     for c in _EA_COLUMNS
 }
 
-ALL_FEATURES: dict[str, Feature] = {**F0, **FLAGS, **CONTEXT, **CLUB_FEATURES, **EA_FEATURES}
+# Role-level competition (D29, experiment E6); src/features/eafc_roles.py. Roles are clusters of the EA
+# launch ratings of season S; squad games of season S before t; values on or before t - 7 days.
+ROLE_FEATURES: dict[str, Feature] = {
+    "role": Feature(ROLES, "his role in season S (EA ratings of September S, on or before 15 May S+1)"),
+    "dest_role_fte": Feature(ROLES, "destination's league minutes in his role, games of season S before t"),
+    "dest_role_mv_rank": Feature(ROLES, "his value rank among the destination's regulars in his role; values on or before t - 7 days"),
+}
+
+ALL_FEATURES: dict[str, Feature] = {**F0, **FLAGS, **CONTEXT, **CLUB_FEATURES, **EA_FEATURES, **ROLE_FEATURES}
 
 # Never model inputs: the label, post-transfer information, selection rules and audit columns.
 NOT_FEATURES = {
@@ -92,5 +101,8 @@ NOT_FEATURES = {
     "ea_update_date": "audit column: date of the EA update behind the EA features",
     "ea_player_id": "identifier: EA (SoFIFA) player id",
     "ea_fifa_version": "audit column: EA game edition used",
+    "role_ea_update": "audit column: date of the EA update behind his role",
+    "dest_role_last_game": "audit column: last destination game counted in the role features",
+    "dest_role_mv_last_date": "audit column: latest valuation of the destination's players in his role",
     "split": "train / val / test assignment",
 }

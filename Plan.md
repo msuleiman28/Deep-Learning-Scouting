@@ -120,14 +120,14 @@ tuning anything on the test set.
 | M2.2 | Fixed time-based split (D10) → `split_multiseason.csv`, committed; label distribution per split (mean, sd, share of 0s, quartile bins) | 1 | ✅ 1,854 / 486 / 525 (2026-11-18). ⚠ File not yet committed: commit it before M2.5. |
 | M2.3 | F0: Transfermarkt player-season features (league minutes, appearances, minutes per appearance, goals/assists/yellow cards per 90, red cards) → `player_season_features.csv` (`python -m src.pipelines.build_player_season_features`); `subs_flag` (D18) and the market-value rule (D19) in `transfers_multiseason.csv` | 1, 3 | ✅ 17,651 player-seasons; all 2,865 transfers covered, no missing values (2026-12-01) |
 | M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01) |
-| M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge. All preprocessing (imputation, scaling, one-hot) inside a scikit-learn pipeline fitted on the training split only, as in the leakage demo | 3, 4 | ⬜ |
+| M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge. All preprocessing (imputation, scaling, one-hot) inside a scikit-learn pipeline fitted on the training split only, as in the leakage demo | 3, 4 | ✅ notebook section 4 (2026-12-01); **bar = recent-seasons mean, 0.0750** (D21) |
 | M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ⬜ |
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ⬜ |
 | M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
 | M2.9 | Club features: Elo for both clubs (D4), used as a fit feature (player level vs destination level), + destination squad depth in the player's position | 3 | ⬜ |
 | M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `experiments/run_log.csv` | 3 | ⬜ |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–3 (data, split, leakage checks, run live) done and run top to bottom (2026-12-01); 4–8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–4 (data, split, leakage checks run live, baselines) done and run top to bottom (2026-12-01); 5–8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -230,6 +230,31 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D21. Baselines and the bar for milestone 2** (2026-12-01, M2.5):
+  - **Ridge's penalty** is chosen inside the training seasons
+    (leave-one-season-out CV, α ≈ 560), so validation stays an honest score
+    for every baseline.
+  - **Uncertainty:** a 2,000-sample bootstrap of the 486 validation
+    transfers (seed 42); differences vs the constant mean use a paired
+    bootstrap.
+
+    | Model | Val MSE | Δ vs constant mean (95% CI) | Mean error |
+    |---|---|---|---|
+    | Constant mean | 0.0769 | – | +0.048 |
+    | **Recent-seasons mean** (2019/20 – 2020/21) | **0.0750** | −0.0019 (−0.0034 to −0.0005) | +0.018 |
+    | Mean per position | 0.0764 | −0.0006 (−0.0021 to +0.0009) | +0.047 |
+    | Plays as much as last year | 0.1306 | +0.0537 (+0.0401 to +0.0683) | +0.030 |
+    | M1 model (linear regression on F0) | 0.0767 | −0.0003 (−0.0039 to +0.0032) | +0.063 |
+    | Ridge on F0 | 0.0758 | −0.0011 (−0.0042 to +0.0018) | +0.058 |
+  - **Reading:** with 10× more rows, the player features alone still don't
+    beat the mean beyond noise. The only significant gain is the
+    recent-seasons mean, and it only removes the level shift from the label
+    drift. The linear models are too optimistic by ~0.06, which costs them
+    ~0.004 of MSE; without that shift their error variance (0.0727 for
+    the linear regression) is below the mean's (0.0746). So F0 carries a
+    little signal that the drift hides. That makes `subs_flag` (E5) worth
+    testing early.
+  - **The bar:** the recent-seasons mean, validation MSE 0.0750.
 - **D20. Season features stop at the transfer date** (2026-12-01, M2.4):
   - **The finding:** big-5 seasons often end after 15 May (1,864 transfers
     have feature-season games between 15 May and their transfer, which is
@@ -543,7 +568,10 @@ project's value has to come from **player–team fit** and from **more data**.
 - Metric: MSE, with RMSE also reported. The bar is the best baseline on the
   same split. On the milestone 1 split that's the constant mean
   (cross-validation MSE 0.0756 ± 0.0096; test MSE 0.0943); on the milestone
-  2 split it is set by M2.5. Quote the spread of the cross-validation or
+  2 split it's the recent-seasons mean (validation MSE 0.0750, bootstrap
+  95% CI 0.0689 – 0.0813; D21). Compare models to it with a **paired**
+  bootstrap of the difference on the same validation transfers. Quote the
+  spread of the cross-validation or
   validation scores with every comparison: differences smaller than that are
   noise.
 - **No-gain rule (from the brief):** a gain smaller than the seed spread

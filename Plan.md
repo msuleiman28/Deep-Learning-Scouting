@@ -97,11 +97,15 @@ tuning anything on the test set.
   of notebooks, outputs, reports and GitHub.
 
 **Definitions:**
-- **F0, the player-only features:** the Transfermarkt player-season features
-  of M2.3 (minutes share `prev_share_tm`, starts, goals and assists per 90,
-  cards, age, log market value, position). They play the role of milestone
-  1's player features, whose Wyscout per-90 stats don't exist for other
-  seasons.
+- **F0, the player-only features** (built in M2.3):
+  - from `player_season_features.csv`: `fs_league_minutes`, `fs_apps`,
+    `fs_minutes_per_app` (stand-in for starts, D19), `fs_goals_p90`,
+    `fs_assists_p90`, `fs_yellow_p90`, `fs_red_cards`
+  - from `transfers_multiseason.csv`: `prev_share_tm` (minutes share),
+    `age`, `log_mv`, `position`
+
+  They play the role of milestone 1's player features, whose Wyscout
+  per-90 stats don't exist for other seasons.
 - **M1 model:** milestone 1's linear regression, re-fitted on F0 and the full
   training split, so the comparison is fair.
 - **M1 baseline:** milestone 1's best baseline, the constant training mean.
@@ -114,8 +118,8 @@ tuning anything on the test set.
 |---|---|---|---|
 | M2.1 | Multi-season transfers + labels from Transfermarkt: milestone 1 funnel per feature season 2014/15 – 2022/23, big-5 selling clubs (D13), `feature_season`, `covid_label` (D9). `src/pipelines/build_transfers_multiseason.py` → `transfers_multiseason.csv` + funnel per season | 1 | ✅ N = **2,865** (2026-11-18) |
 | M2.2 | Fixed time-based split (D10) → `split_multiseason.csv`, committed; label distribution per split (mean, sd, share of 0s, quartile bins) | 1 | ✅ 1,854 / 486 / 525 (2026-11-18). ⚠ File not yet committed: commit it before M2.5. |
-| M2.3 | F0: Transfermarkt player-season features (minutes share, starts, goals/assists per 90, cards, age, market value, position; some are already in `transfers_multiseason.csv`) + `subs_flag` (D18) → `player_season_features.csv` | 1, 3 | ⬜ |
-| M2.4 | Leakage and split checks, as automated tests: every feature has a source date before the window start (15 May); market value is the latest valuation before it (the milestone 1 leak); no duplicate transfers and no transfer in two splits; scalers fitted on train only; label-window and selection-rule audit; the milestone 1 leakage demo re-run on the full data | 1 | ⬜ |
+| M2.3 | F0: Transfermarkt player-season features (league minutes, appearances, minutes per appearance, goals/assists/yellow cards per 90, red cards) → `player_season_features.csv` (`python -m src.pipelines.build_player_season_features`); `subs_flag` (D18) and the market-value rule (D19) in `transfers_multiseason.csv` | 1, 3 | ✅ 17,651 player-seasons; all 2,865 transfers covered, no missing values (2026-12-01) |
+| M2.4 | Leakage and split checks, as automated tests: every season feature is from season S, before the window start (15 May); market value dated ≥ 7 days before the transfer (D19; the milestone 1 leak); no duplicate transfers and no transfer in two splits; scalers fitted on train only; label-window and selection-rule audit; the milestone 1 leakage demo re-run on the full data | 1 | ⬜ |
 | M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge | 3, 4 | ⬜ |
 | M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ⬜ |
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ⬜ |
@@ -226,6 +230,26 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D19. Market value and "starts" in F0** (2026-12-01, M2.3):
+  - **Market value:** `log_mv` = the latest Transfermarkt valuation dated
+    on or before `transfer_date − 7 days` (`MV_LAG_DAYS`). For 2,643 of the
+    2,865 transfers the latest valuation falls between 15 May and the
+    transfer, mostly Transfermarkt's June end-of-season update. That update
+    reflects the feature season and a scout would see it, so a 15 May cutoff
+    would throw away current information for a value up to half a season
+    old. The 7-day lag drops valuations that may react to the move itself
+    (109 within 7 days, 35 on the same day). The change from milestone 1's
+    rule ("on or before the transfer date") alters `log_mv` in 67 rows.
+  - **Starts:** Transfermarkt `appearances` has no starter flag; it is in
+    `game_lineups`, which we don't download. Adding it now would mix a newer
+    snapshot with the pinned one (D5), since Transfermarkt's URLs serve the
+    latest files. `fs_minutes_per_app` stands in for it: regular starters
+    average ~80 minutes per appearance, substitutes ~25.
+  - **Checks:** league goals match the real totals (Kane 30 in 2017/18,
+    Salah 32, Messi 36 in 2018/19, Lewandowski 41 in 2020/21). On the 267
+    milestone 1 transfers, Transfermarkt vs Wyscout correlate 0.999
+    (minutes), 0.998 (goals per 90) and 0.90 (assists per 90; the sources
+    credit assists differently).
 - **D17. Data-size verdict first** (2026-12-01, from the professor's answer
   to milestone 1):
   - Our report proposed three experiments: Lasso, new features, and ≈ 10×
@@ -509,9 +533,9 @@ project's value has to come from **player–team fit** and from **more data**.
   stats would mix matches from before and after the move.
 - Post-transfer columns (e.g. `dest_mgr_change_in_window`) are **diagnostics
   only** and never model inputs.
-- **Transfermarkt market value:** the latest valuation dated before the
-  window start (15 May). A later valuation is milestone 1's leakage demo:
-  it "improved" test MSE from 0.094 to 0.081.
+- **Transfermarkt market value:** the latest valuation dated at least 7 days
+  before the transfer (D19). A valuation from after the transfer is
+  milestone 1's leakage demo: it "improved" test MSE from 0.094 to 0.081.
 - **EA FC ratings:**
   - For each feature season, use each player's **latest EA update dated on
     or before the start of that season's transfer window (15 May)**,
@@ -786,9 +810,9 @@ simple join. All tables live in `data/processed/` unless noted.
 | `split.csv` | same as above | `train` / `test` | fixed | 1 ✅ |
 | `player_features.csv` | `wy_id` | identity, role, minutes, per-90 event stats, pass accuracy, location features | 2017/18 season | 1 ✅ |
 | `player_roles.csv` | `wy_id` | position, role cluster, role name, distance to the cluster centre | 2017/18 season | 1 ✅ |
-| `transfers_multiseason.csv` | `player_id, transfer_date, to_club_id` | label `y`, `feature_season`, `covid_label`, baseline columns (`prev_share_tm`, age, position, `log_mv`, leagues) | label: 365 days after the transfer; features: the feature season | 2 ✅ |
+| `transfers_multiseason.csv` | `player_id, transfer_date, to_club_id` | label `y`, `feature_season`, `covid_label`, `subs_flag`, baseline columns (`prev_share_tm`, age, position, `log_mv`, leagues) | label: 365 days after the transfer; features: the feature season | 2 ✅ |
 | `split_multiseason.csv` | `player_id, transfer_date, to_club_id` | `train` / `val` / `test` by feature season (D10) | fixed, committed | 2 ✅ |
-| `player_season_features.csv` | `player_id, feature_season` | Transfermarkt player features (F0) + `subs_flag` (D18); Understat columns only if they improve validation | feature season | 2 (M2.3) |
+| `player_season_features.csv` | `player_id, feature_season` | Transfermarkt player-season features (part of F0), for every player with ≥ 450 big-5 league minutes; Understat columns only if they improve validation | feature season | 2 ✅ (M2.3) |
 | `data/interim/understat_tm_link.csv` | `understat_id, season ↔ player_id` | match with score | — | later, optional |
 | `data/interim/eafc_tm_link.csv` | `eafc_player_id ↔ player_id` | EA FC ↔ Transfermarkt player match, with score | — | 2 (M2.8), all seasons |
 | `player_season_features.csv` (EA columns) | `player_id, feature_season` | EA FC attributes (§6, item 6) + "EA available" flag | latest EA update on or before the window start (15 May) | 2 (M2.8), all seasons |
@@ -863,6 +887,11 @@ more than the spread of the validation scores. The milestone 1 version
   a single training season.
 - 206 players appear in both train and test (in different seasons). This is
   acceptable for a time split, and reported (D10).
+- `position` is each player's position in the 2026 Transfermarkt snapshot,
+  not at the time of the transfer (per-game positions are in `game_lineups`,
+  which we don't download, D19). The broad four-way position rarely changes,
+  but a winger who became a full-back is mislabelled for his earlier
+  seasons.
 - Understat data is a third-party scrape with no licence, approved by the
   professor for this course project (D8).
 - EA FC attributes are expert ratings, not observed events. They are shaped

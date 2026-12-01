@@ -25,7 +25,9 @@ The funnel is milestone 1's (``build_transfers.build_dataset``), applied per sea
 A player can appear once per season window, so several times over the whole dataset.
 
 Columns added for milestone 2: ``feature_season``, ``covid_label`` (D9: labels in the 2019/20
-stoppage or the 2020/21 no-fans/5-subs season), ``big5_minutes`` and ``big5_league`` (where the
+stoppage or the 2020/21 no-fans/5-subs season), ``subs_flag`` (D18: transfer window opens in 2021
+or later, i.e. feature season >= 2020/21; disjoint from ``covid_label``, together they mark every
+five-substitute label season), ``big5_minutes`` and ``big5_league`` (where the
 feature-season minutes were played), ``sold_by_feature_club`` (the selling club is one he played
 big-5 league minutes for in S; false e.g. when a loan player is sold on by his parent club).
 
@@ -33,8 +35,15 @@ big-5 league minutes for in S; false e.g. when a loan player is sold on by his p
 1's ``dest_comp`` used ``clubs.domestic_competition_id``, the club's league today: leaky, not used).
 
 Time windows: feature-season columns describe season S, which ends before the window opens;
-``age`` and ``log_mv`` are taken at the transfer date (latest valuation on or before it), as in
-milestone 1; ``y`` covers the 365 days after the transfer; ``prev_share_tm`` the 365 days before.
+``age`` is taken at the transfer date; ``log_mv`` is the latest Transfermarkt valuation dated on or
+before ``transfer_date - MV_LAG_DAYS`` (D19: keeps the June end-of-season update, drops valuations
+that may react to the move itself; milestone 1 used "on or before the transfer date");
+``y`` covers the 365 days after the transfer; ``prev_share_tm`` the 365 days before.
+
+Not model inputs: ``market_value_in_eur`` and ``transfer_fee`` (from the transfers table, recorded
+at the move), ``loan_return``, ``pass_through`` (selection rules), ``dest_games`` (label window).
+``position`` is the player's position in the 2026 snapshot (no per-game positions in our tables):
+a known limitation, see Plan.md section 9.
 """
 
 from __future__ import annotations
@@ -57,6 +66,8 @@ FEATURE_SEASONS = range(2014, 2023)   # 2014/15 ... 2022/23 (D7, D11)
 BIG5 = {"GB1": "Premier League", "ES1": "LaLiga", "IT1": "Serie A", "L1": "Bundesliga", "FR1": "Ligue 1"}
 MIN_FEATURE_MINUTES = 450             # same threshold as milestone 1's Wyscout minutes
 COVID_SEASONS = {2018, 2019}          # D9: labels fall in 2019/20 (stoppage) or 2020/21 (no fans, 5 subs)
+SUBS_FROM_SEASON = 2020               # D18: windows opening 15 May 2021 or later -> subs_flag = 1
+MV_LAG_DAYS = 7                       # D19: valuation must be dated >= 7 days before the transfer
 SPLIT_BY_SEASON = {**{s: "train" for s in range(2014, 2021)}, 2021: "val", 2022: "test"}   # D10
 KEY = ["player_id", "transfer_date", "to_club_id"]
 
@@ -138,10 +149,12 @@ def build_season(inp: dict, season: int) -> tuple[pd.DataFrame, dict[str, int]]:
     players = inp["tm"]["players"].set_index("player_id")
     t["age"] = (t.transfer_date - t.player_id.map(players["dob"])).dt.days / 365.25
     t["position"] = t.player_id.map(players["position"]).fillna("Unknown")
-    mv = pd.merge_asof(t[["player_id", "transfer_date"]].reset_index().sort_values("transfer_date"),
+    # D19: latest valuation dated on or before transfer_date - MV_LAG_DAYS.
+    look = t[["player_id"]].assign(mv_date=t.transfer_date - pd.Timedelta(days=MV_LAG_DAYS))
+    mv = pd.merge_asof(look.reset_index().sort_values("mv_date"),
                        inp["vals"][["player_id", "date", "market_value_in_eur"]]
-                       .rename(columns={"date": "transfer_date"}),
-                       on="transfer_date", by="player_id", direction="backward").set_index("index")
+                       .rename(columns={"date": "mv_date"}),
+                       on="mv_date", by="player_id", direction="backward").set_index("index")
     t["log_mv"] = np.log1p(mv["market_value_in_eur"].reindex(t.index))
     # League from the games of that season, not clubs.domestic_competition_id (the club's league in
     # 2026: leaky for clubs promoted or relegated since). Destination = season S+1, which contains the
@@ -152,6 +165,7 @@ def build_season(inp: dict, season: int) -> tuple[pd.DataFrame, dict[str, int]]:
     t["sold_by_feature_club"] = [(p, c) in feature_clubs for p, c in zip(t.player_id, t.from_club_id)]
     t["feature_season"] = season
     t["covid_label"] = int(season in COVID_SEASONS)
+    t["subs_flag"] = int(season >= SUBS_FROM_SEASON)
     return t, f
 
 

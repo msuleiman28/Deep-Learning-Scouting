@@ -41,7 +41,9 @@ that may react to the move itself; milestone 1 used "on or before the transfer d
 ``y`` covers the 365 days after the transfer; ``prev_share_tm`` the 365 days before.
 
 Not model inputs: ``market_value_in_eur`` and ``transfer_fee`` (from the transfers table, recorded
-at the move), ``loan_return``, ``pass_through`` (selection rules), ``dest_games`` (label window).
+at the move), ``loan_return``, ``pass_through`` (selection rules), ``dest_games`` (label window),
+``mv_date`` (date of the valuation behind ``log_mv``, for the leakage checks). The allowed model
+inputs are listed in ``src/features/registry.py``.
 ``position`` is the player's position in the 2026 snapshot (no per-game positions in our tables):
 a known limitation, see Plan.md section 9.
 """
@@ -151,11 +153,12 @@ def build_season(inp: dict, season: int) -> tuple[pd.DataFrame, dict[str, int]]:
     t["position"] = t.player_id.map(players["position"]).fillna("Unknown")
     # D19: latest valuation dated on or before transfer_date - MV_LAG_DAYS.
     look = t[["player_id"]].assign(mv_date=t.transfer_date - pd.Timedelta(days=MV_LAG_DAYS))
+    vals = inp["vals"][["player_id", "date", "market_value_in_eur"]]
     mv = pd.merge_asof(look.reset_index().sort_values("mv_date"),
-                       inp["vals"][["player_id", "date", "market_value_in_eur"]]
-                       .rename(columns={"date": "mv_date"}),
+                       vals.assign(valuation_date=vals.date).rename(columns={"date": "mv_date"}),
                        on="mv_date", by="player_id", direction="backward").set_index("index")
     t["log_mv"] = np.log1p(mv["market_value_in_eur"].reindex(t.index))
+    t["mv_date"] = mv["valuation_date"].reindex(t.index)   # audit column (M2.4), not a feature
     # League from the games of that season, not clubs.domestic_competition_id (the club's league in
     # 2026: leaky for clubs promoted or relegated since). Destination = season S+1, which contains the
     # whole window; selling club = season S.

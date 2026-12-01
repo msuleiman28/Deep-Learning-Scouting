@@ -1,0 +1,89 @@
+"""Export the small datasets the milestone 2 hand-in notebook reads (Plan.md, M2.12; D15 pattern).
+
+Run from the repository root:
+
+    python -m src.pipelines.export_milestone2
+
+Builds the multi-season tables if they are missing, runs the leakage checks
+(``src/pipelines/check_leakage.py``) and **refuses to export if any check fails**. Then writes
+handin/milestone2/data/ (git-ignored). Zip handin/milestone2/ (notebook + data) to send it; the
+notebook imports nothing from src/ and downloads nothing.
+
+Files:
+- transfers.csv: the 2,865 transfers with the label y, the split, the F0 features, the flags, the
+  leagues and two audit dates (``mv_date``, ``fs_last_game_date``) for the leakage checks.
+- funnel.csv: how the transfers were selected, per feature season.
+- feature_windows.csv: the feature registry (every column, its role and its time window).
+- leakage_checks.csv: the full check table, including the checks that need the raw tables.
+- market_value_one_year_later.csv: ONLY for the leakage demo; never a feature.
+"""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from src.data.download_data import download_all
+from src.features.registry import CONTEXT, F0, FLAGS, NOT_FEATURES
+from src.pipelines import build_player_season_features as bps
+from src.pipelines import build_transfers_multiseason as btm
+from src.pipelines import check_leakage
+
+HANDIN = btm.ROOT / "handin/milestone2/data"
+PS_KEY = ["player_id", "feature_season"]
+ID_COLUMNS = btm.KEY + ["player_name", "from_club_id", "from_club_name", "to_club_name", "feature_season"]
+AUDIT_COLUMNS = ["mv_date", "fs_last_game_date"]
+
+
+def feature_windows() -> pd.DataFrame:
+    rows = ([{"column": c, "role": "F0 feature", "table": f.table, "window": f.window} for c, f in F0.items()]
+            + [{"column": c, "role": "flag", "table": f.table, "window": f.window} for c, f in FLAGS.items()]
+            + [{"column": c, "role": "context", "table": f.table, "window": f.window} for c, f in CONTEXT.items()]
+            + [{"column": c, "role": "not a feature", "table": "", "window": w} for c, w in NOT_FEATURES.items()])
+    return pd.DataFrame(rows)
+
+
+def market_value_after(data: pd.DataFrame, days: int = 365) -> pd.DataFrame:
+    """log market value on or before transfer_date + days. Post-transfer information: leakage demo only."""
+    vals = pd.read_csv(btm.RAW / "transfermarkt/player_valuations.csv.gz", parse_dates=["date"])
+    vals = vals.dropna(subset=["market_value_in_eur"]).sort_values("date")
+    q = data[["player_id"]].assign(date=data.transfer_date + pd.Timedelta(days=days)).reset_index().sort_values("date")
+    mv = pd.merge_asof(q, vals[["player_id", "date", "market_value_in_eur"]], on="date", by="player_id",
+                       direction="backward").set_index("index").reindex(data.index)
+    return data[btm.KEY].assign(log_mv_1y_after=np.log1p(mv.market_value_in_eur))
+
+
+def main() -> None:
+    download_all(quiet=True)
+    if not (btm.OUT / "transfers_multiseason.csv").exists():
+        btm.main()
+    if not (btm.OUT / "player_season_features.csv").exists():
+        bps.main()
+    if check_leakage.main(demo=False) != 0:
+        raise SystemExit("Leakage checks failed: fix them before exporting the hand-in data.")
+
+    t = pd.read_csv(btm.OUT / "transfers_multiseason.csv", parse_dates=["transfer_date"])
+    ps = pd.read_csv(btm.OUT / "player_season_features.csv")
+    split = pd.read_csv(btm.OUT / "split_multiseason.csv", parse_dates=["transfer_date"])
+    data = (t.merge(ps, on=PS_KEY, how="left", validate="one_to_one")
+             .merge(split[btm.KEY + ["split"]], on=btm.KEY, how="left", validate="one_to_one"))
+    if data.split.isna().any():
+        raise ValueError("some transfers are not in split_multiseason.csv")
+    data = data.sort_values(["feature_season", "transfer_date", "player_id"]).reset_index(drop=True)
+
+    columns = ID_COLUMNS + ["split", "y"] + list(F0) + list(FLAGS) + list(CONTEXT) + AUDIT_COLUMNS
+    HANDIN.mkdir(parents=True, exist_ok=True)
+    data[columns].to_csv(HANDIN / "transfers.csv", index=False)
+    pd.read_csv(btm.OUT / "transfer_funnel_multiseason.csv").to_csv(HANDIN / "funnel.csv", index=False)
+    feature_windows().to_csv(HANDIN / "feature_windows.csv", index=False)
+    pd.read_csv(btm.OUT / "leakage_checks.csv").to_csv(HANDIN / "leakage_checks.csv", index=False)
+    market_value_after(data).to_csv(HANDIN / "market_value_one_year_later.csv", index=False)
+
+    sizes = {p.name: p.stat().st_size for p in sorted(HANDIN.glob("*.csv"))}
+    print(f"\nWrote {len(sizes)} files to {HANDIN} ({sum(sizes.values()) / 1e3:.0f} KB):")
+    for name, size in sizes.items():
+        print(f"  {name:36s} {size / 1e3:6.0f} KB")
+
+
+if __name__ == "__main__":
+    main()

@@ -125,9 +125,9 @@ tuning anything on the test set.
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ✅ notebook section 6: **short of information** (D23, 2026-12-01) |
 | M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
 | M2.9 | Club features: Elo for both clubs (D4), used as a fit feature (player level vs destination level), + destination squad depth in the player's position | 3 | ⬜ |
-| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ⬜ |
+| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | 🟡 E5 done; reference for E3/E4 is R1 = R0 + `subs_flag` (D24, 2026-12-01); E3 waits for M2.9, E4 for M2.8 |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict) done and run top to bottom in ~40 s (2026-12-01); 7–8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 started (E5), notebook runs top to bottom in ~45 s (2026-12-01); rest of 7, 8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -150,8 +150,8 @@ the verdict; each log row names its reference run):
 
 | Order | Run | The one change | Reference | Why here (D23) |
 |---|---|---|---|---|
-| 1 | E5 | + `subs_flag` (D18) | R0 | the level shift costs ~0.004 and hides the features' signal; needs no new data |
-| 2 | E3 | + club features (M2.9) | best run so far | new information: the destination club |
+| 1 | E5 ✅ | + `subs_flag` (D18) | R0 | the level shift costs ~0.004 and hides the features' signal; needs no new data |
+| 2 | E3 | + club features (M2.9) | R1 = R0 + `subs_flag` (D24) | new information: the destination club |
 | 3 | E4 | + EA FC features (M2.8), with a "source available" flag | best run so far | new information: richer player description |
 | 4 | E2 | L1 penalty: Lasso vs the M1 model (α chosen inside the training seasons, as for ridge, D21); weight decay on R0 as a separate run | M1 model / R0 | a diagnostic now: which features carry the little signal there is |
 
@@ -235,6 +235,28 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D24. E5 result; `subs_flag` stays in the reference** (2026-12-01,
+  M2.10):
+
+  | Run | Val MSE | Mean error | vs reference (paired 95% CI) | vs bar (paired 95% CI) |
+  |---|---|---|---|---|
+  | R0 | 0.0767 ± 0.0007 | +0.063 | – | +0.0017 (−0.0027 to +0.0061) |
+  | E5 = R0 + `subs_flag` | 0.0747 ± 0.0014 | +0.019 | −0.0020 (−0.0045 to +0.0006) | −0.0003 (−0.0047 to +0.0041) |
+  | M1 model + `subs_flag` (side check) | 0.0735 | +0.029 | −0.0031 (−0.0048 to −0.0015) | −0.0015 (−0.0051 to +0.0019) |
+  - **Reading:** the flag removes most of the level shift. For the network
+    the gain beats the seed spread, but its interval just includes zero,
+    so by our rule it is no gain. The seed spread also doubled, since the
+    flag is learned from one season. For the linear model the gain is
+    clear. Nothing beats the bar beyond noise yet.
+  - **Decision (team, as the brief allows: "unless you say so
+    yourselves"):** keep the flag. **R1 = R0 + `subs_flag`** is the
+    reference for E3 and E4. Reasons:
+    - the linear model's clear gain
+    - the football reason, and the professor's suggestion
+    - it keeps the drift from making new features look useful just by
+      absorbing the level shift
+
+    The notebook states this next to the result.
 - **D23. Data-size verdict: short of information** (2026-12-01, M2.7):
   - **Setup:** constant mean, M1 model and R0 on random subsets of R0's
     1,576 training rows (267, 394, 788, 1,182, 1,576), 5 draws each. The

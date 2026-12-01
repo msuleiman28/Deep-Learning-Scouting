@@ -125,9 +125,9 @@ tuning anything on the test set.
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ✅ notebook section 6: **short of information** (D23, 2026-12-01) |
 | M2.8 | EA FC: pinned Kaggle download (`python src/data/download_data.py --eafc`, version 4 by MD5, needs a Kaggle token), EA ↔ Transfermarkt matching (date of birth + name, then a club-checked second pass; D26), 43 features from the latest update on or before 15 May (§6, item 6). `python -m src.pipelines.build_eafc_features` → `data/interim/eafc_tm_link.csv`, `player_season_eafc.csv`; checked by `check_leakage` and live in the notebook | 1, 3 | ✅ 99.2% of transfer players matched; EA for 98.2% of transfers (2026-12-01, D26) |
 | M2.9 | Club and player–team fit features: Elo for both clubs (D4) + destination squad depth in his position + his market-value rank among the destination's players in his position + his value vs the squad median. `python -m src.pipelines.build_club_features` → `transfer_club_features.csv` (one row per transfer); 16 hand-checked ClubElo links added; checked by `check_leakage` (dates + squad depth recomputed from raw) and live in the notebook | 3 | ✅ coverage: Elo 99.7% / 96.8%, squad 88.8% (2026-12-01, D25) |
-| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | 🟡 E5, E3, E4 done; **E3 beats the bar** (0.0678 ± 0.0010, D25); E4 no gain over E3 (D26); E2 to run |
+| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ✅ all four done (2026-12-01): **E3 beats the bar** (0.0678 ± 0.0010, D25); E5 kept by decision (D24); E4 and E2 no gain (D26, D27) |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 started (E5, E3, E4), notebook runs top to bottom in ~55 s (2026-12-01); rest of 7, 8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 done (E5, E3, E4, E2), notebook runs top to bottom in ~70 s (2026-12-01); rest of 7, 8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -153,7 +153,7 @@ the verdict; each log row names its reference run):
 | 1 | E5 ✅ | + `subs_flag` (D18) | R0 | the level shift costs ~0.004 and hides the features' signal; needs no new data |
 | 2 | E3 ✅ | + club and fit features (M2.9) | R1 = R0 + `subs_flag` (D24) | new information: the destination club |
 | 3 | E4 ✅ | + EA FC features (M2.8), with a "source available" flag | E3 (D25) | new information: richer player description |
-| 4 | E2 | L1 penalty: Lasso vs the M1 model (α chosen inside the training seasons, as for ridge, D21); weight decay on R0 as a separate run | M1 model / R0 | a diagnostic now: which features carry the little signal there is |
+| 4 | E2 ✅ | E2a: Lasso vs linear regression on **all** features (α chosen inside the training seasons, as for ridge, D21); E2b: weight decay (AdamW) on **E3**, chosen on the stopping set. Run on the rich feature sets instead of M1 model / R0 (team decision, D27) | linear regression, all features / E3 | a diagnostic now: which features carry the little signal there is |
 
 **M2.1 / M2.2 results (2026-11-18):**
 - **Rule:** milestone 1's funnel per season window; "big-5 selling player" =
@@ -235,6 +235,29 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D27. E2: Lasso and weight decay, run as diagnostics on the rich
+  feature sets** (2026-12-01):
+  - **Scope (team decision):** the plan had E2 on the player-only models
+    (M1 model, R0), which carry almost no signal. To find out which
+    features carry E3's signal, E2a is Lasso vs linear regression on all
+    features (F0, flag, club, EA), and E2b is weight decay on E3. One
+    change each. Penalty strengths are never chosen on validation: Lasso
+    by leave-one-training-season-out CV (α = 0.01), weight decay on the
+    stopping set from {1e-4, 1e-3, 1e-2, 1e-1}.
+  - **E2a:** val 0.0678 vs 0.0667 for the plain linear regression
+    (+0.0011, paired −0.0019 to +0.0041), so no gain; it still beats
+    the bar. It keeps 16 of 115 input columns:
+    - 4 of the 6 club / fit features (value vs squad, Elo step, value
+      rank in position, destination Elo)
+    - 5 of 43 EA columns, all small
+    - the strongest weight is `prev_share_tm`: last year's playing time
+      matters once it's corrected for the step up or down (it was the
+      worst baseline on its own)
+  - **E2b:** the stopping-set error is flat across the decays (0.0637),
+    and validation changes by −0.0001 (0.0677 ± 0.0011): no gain. Early
+    stopping (~10 epochs) already regularises enough.
+  - **Section 7 summary:** E3 (network 0.0678; the linear regression on
+    the same features 0.0666) are the best models and go to M2.11.
 - **D26. EA FC (M2.8) and E4: no gain over E3** (2026-12-01):
   - **Data:** Kaggle version 4 (MD5-pinned zip; Kaggle token in
     `~/.kaggle/`, never in the repo). One update per edition, at launch,

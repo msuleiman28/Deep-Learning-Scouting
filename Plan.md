@@ -84,7 +84,7 @@ tuning anything on the test set.
 |---|---|---|---|
 | 1. Data at full scale, clean splits | 3 | Full data (or a justified subset). Splits fixed before experiments. Label distribution per split. Leakage check. | Multi-season big-5 dataset (D13, N = 2,865). Time-based split (D10) committed **before** any experiment. Label distribution per split (done, M2.2). Automated leakage and duplicate checks (M2.4). Scalers fitted on the training split only. The milestone 1 leakage demo, re-run on the full data. |
 | 2. Pipeline verification | 3 | All four checks shown and interpreted: initial loss, overfit one batch, label-shuffle control, learning curves | For the MLP, each with one interpreting sentence: **(a)** initial loss vs its expected value (sigmoid output starts at ≈ 0.5, so MSE ≈ Var(y) + (ȳ − 0.5)² ≈ 0.078 on train; ≈ Var(y) if the output bias starts at logit(ȳ)); **(b)** overfit one batch (e.g. 32 rows) to training MSE ≈ 0; **(c)** label-shuffle control: validation MSE no better than the constant mean; **(d)** learning curves over epochs and over training-set size (the latter shared with M2.7). |
-| 3. Experiments | 4 | ≥ 3 experiments beyond M1, **one change each**, logged with hyperparameters and validation results. Best beats M1, or a clear explanation why not. | R0 + the data-size experiment E1 + ≥ 3 single-change runs, 5 seeds each, in `experiments/run_log.csv`. Each result is compared with the seed spread. Choices are explained by the data-size verdict. Two changes in one run (e.g. learning rate *and* batch size) cost a point. |
+| 3. Experiments | 4 | ≥ 3 experiments beyond M1, **one change each**, logged with hyperparameters and validation results. Best beats M1, or a clear explanation why not. | R0 + the data-size experiment E1 + ≥ 3 single-change runs, 5 seeds each, in `handin/milestone2/run_log.csv`. Each result is compared with the seed spread. Choices are explained by the data-size verdict. Two changes in one run (e.g. learning rate *and* batch size) cost a point. |
 | 4. Evaluation and error analysis | 3 | Metric fits the task. All models on the same test set. Seed std or CI. ≥ 2 concrete error observations. | MSE (the metric choice explained, as in milestone 1) + RMSE + the "overestimated by ≥ 0.25" count. **One test table**, test season used once: constant mean, M1 baseline, M1 model, best model, each ± seed std with a bootstrap CI. ≥ 2 concrete error observations. Never report validation as test. |
 | 5. Reproducibility and communication | 2 | Restart-and-run-all works (checkpoints allowed). Seeds fixed. Clear sections. Short report with plan. | `handin/milestone2/` notebook runs top to bottom after a restart, from small exported CSVs (D15), loading saved MLP checkpoints if training is slow (noted in a comment). Seeds fixed. ~3-page report with the final-submission plan and who did what. |
 
@@ -121,13 +121,13 @@ tuning anything on the test set.
 | M2.3 | F0: Transfermarkt player-season features (league minutes, appearances, minutes per appearance, goals/assists/yellow cards per 90, red cards) → `player_season_features.csv` (`python -m src.pipelines.build_player_season_features`); `subs_flag` (D18) and the market-value rule (D19) in `transfers_multiseason.csv` | 1, 3 | ✅ 17,651 player-seasons; all 2,865 transfers covered, no missing values (2026-12-01) |
 | M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01) |
 | M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge. All preprocessing (imputation, scaling, one-hot) inside a scikit-learn pipeline fitted on the training split only, as in the leakage demo | 3, 4 | ✅ notebook section 4 (2026-12-01); **bar = recent-seasons mean, 0.0750** (D21) |
-| M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ⬜ |
+| M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ✅ notebook section 5: all four checks pass; R0 0.0767 ± 0.0007, not better than the bar (D22, 2026-12-01) |
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ⬜ |
 | M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
 | M2.9 | Club features: Elo for both clubs (D4), used as a fit feature (player level vs destination level), + destination squad depth in the player's position | 3 | ⬜ |
-| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `experiments/run_log.csv` | 3 | ⬜ |
+| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ⬜ |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–4 (data, split, leakage checks run live, baselines) done and run top to bottom (2026-12-01); 5–8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–5 (data, split, leakage checks run live, baselines, R0 + sanity checks) done and run top to bottom in ~25 s (2026-12-01); 6–8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -230,6 +230,31 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D22. R0 and its sanity checks** (2026-12-01, M2.6):
+  - **R0:** 2 hidden layers of 32 (ReLU), sigmoid output with its bias at
+    logit(training mean), Adam (learning rate 1e-3), batch 64, MSE, at most
+    300 epochs. 16 inputs: F0 plus 2 missing-value indicators and 4 position
+    columns.
+  - **Early stopping** on a fixed random 15% of the training rows (seed 42,
+    278 rows; patience 20, best weights kept). The validation season is
+    never used inside a run, so the network's validation score is as honest
+    as the baselines'. All later runs use the same stopping set.
+  - **Checks**, all passing:
+    - initial loss 0.0775 = Var(y) (0.0782 with bias 0, as expected)
+    - one batch of 32 overfitted to 0.000002
+    - shuffled labels 0.0775 ± 0.0004, no better than the mean (0.0769)
+    - learning curves over epochs, discussed below
+  - **R0:** validation 0.0767 ± 0.0007 over seeds 42–46, the same as the
+    linear regression. Against the bar: +0.0017 (paired bootstrap −0.0027
+    to +0.0061). It is too optimistic by ~0.06, like the linear models.
+  - **Learning curves:** the training and stopping-set errors fall for
+    ~25 epochs, but the validation error rises from epoch 1. What the
+    network learns from 2014/15 – 2020/21 doesn't carry over to 2021/22.
+    Part of it is the label drift, part is overfitting to the training
+    seasons.
+  - **Run log:** `handin/milestone2/run_log.csv` is written by the notebook,
+    so the zipped folder still runs on its own (replaces
+    `experiments/run_log.csv`).
 - **D21. Baselines and the bar for milestone 2** (2026-12-01, M2.5):
   - **Ridge's penalty** is chosen inside the training seasons
     (leave-one-season-out CV, α ≈ 560), so validation stays an honest score
@@ -549,7 +574,7 @@ project's value has to come from **player–team fit** and from **more data**.
   and never regenerated unless a decision changes the rows.
 - Every neural run is repeated over **5 seeds**; report validation MSE
   mean ± std. A change counts only if it beats its reference by more than
-  that spread. Every run goes into `experiments/run_log.csv` (run id, the one
+  that spread. Every run goes into `handin/milestone2/run_log.csv` (run id, the one
   change vs its reference, hyperparameters, seeds, validation MSE mean and
   std, date). **One change per run:** changing two things at once (e.g.
   learning rate and batch size) makes the result unattributable and costs
@@ -877,7 +902,7 @@ simple join. All tables live in `data/processed/` unless noted.
 | `player_season_features.csv` (EA columns) | `player_id, feature_season` | EA FC attributes (§6, item 6) + "EA available" flag | latest EA update on or before the window start (15 May) | 2 (M2.8), all seasons |
 | `club_season_features.csv` | `club_id, feature_season` (+ position for squad depth) | Elo, destination squad depth per position (M2.9) | feature season / before the window | 2 (M2.9) |
 | `leakage_checks.csv`, `leakage_demo.csv` | — | M2.4 check table (PASS / FAIL / INFO / WARN) and the demo's validation MSEs, from `check_leakage` | — | 2 ✅ (M2.4) |
-| `experiments/run_log.csv` | `run_id` | the one change vs its reference, hyperparameters, seeds, validation MSE mean ± std, date | — | 2 (M2.10) |
+| `handin/milestone2/run_log.csv` | `run_id` | the one change vs its reference, hyperparameters, seeds, validation MSE mean ± std, date; written by the notebook | — | 2 ✅ (from M2.6: R0, C-shuffle) |
 | `data/interim/team_link.csv` | `wy_team_id ↔ club_id` | Wyscout team ↔ Transfermarkt club, with match score | — | later |
 | `team_style.csv` | `club_id, season` | team style vector and style cluster | that season | later |
 | `team_weakness.csv` | `club_id, season, position` | where the squad was weak or thin | that season | later |

@@ -27,7 +27,7 @@ import numpy as np
 import pandas as pd
 
 from src.data.transfermarkt import load_tables
-from src.features.registry import ALL_FEATURES, F0, NOT_FEATURES, PLAYER_SEASON, TRANSFERS
+from src.features.registry import ALL_FEATURES, CLUB, F0, NOT_FEATURES, PLAYER_SEASON, TRANSFERS
 from src.pipelines.build_transfers_multiseason import (KEY, LABEL_DAYS, MV_LAG_DAYS, SPLIT_BY_SEASON)
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,6 +60,8 @@ def load() -> dict:
         "t": t,
         "split": pd.read_csv(OUT / "split_multiseason.csv", parse_dates=["transfer_date"]),
         "ps": pd.read_csv(OUT / PLAYER_SEASON),
+        "club": pd.read_csv(OUT / CLUB, parse_dates=["transfer_date", "to_elo_date", "from_elo_date",
+                                                      "dest_last_game_date", "dest_mv_last_date"]),
         "funnel": pd.read_csv(OUT / "transfer_funnel_multiseason.csv"),
         "tm": load_tables(RAW / "transfermarkt"),
     }
@@ -173,15 +175,53 @@ def check_windows(r: Report, t: pd.DataFrame, la: pd.DataFrame, tm: dict) -> Non
               f"{(~ok).sum()} mismatches")
 
 
-def check_registry(r: Report, t: pd.DataFrame, ps: pd.DataFrame) -> None:
+def check_club_features(r: Report, t: pd.DataFrame, club: pd.DataFrame, la: pd.DataFrame, tm: dict) -> None:
+    g = "club features"
+    m = t[KEY + ["feature_season", "position"]].merge(club, on=KEY, how="left", indicator=True)
+    r.add(g, "every transfer has exactly one club-feature row",
+          len(m) == len(t) and bool(m._merge.eq("both").all()) and not club.duplicated(KEY).any())
+    for col in ["to_elo_date", "from_elo_date"]:
+        ok = m[col].isna() | (m[col] <= m.transfer_date - pd.Timedelta(days=1))
+        r.add(g, f"{col.replace('_date', '')}: ClubElo snapshot on or before t - 1 day", bool(ok.all()),
+              f"{(~ok).sum()} violations")
+    ok = m.dest_last_game_date.isna() | (m.dest_last_game_date < m.transfer_date)
+    r.add(g, "squad features: last destination game counted is before the transfer", bool(ok.all()),
+          f"min gap {(m.transfer_date - m.dest_last_game_date).dt.days.min():.0f} days")
+    ok = m.dest_mv_last_date.isna() | (m.dest_mv_last_date <= m.transfer_date - pd.Timedelta(days=MV_LAG_DAYS))
+    r.add(g, f"incumbents' valuations dated >= {MV_LAG_DAYS} days before the transfer", bool(ok.all()),
+          f"min gap {(m.transfer_date - m.dest_mv_last_date).dt.days.min():.0f} days")
+    # Independent recomputation of dest_pos_fte on a sample, straight from the raw tables.
+    pos = tm["players"].set_index("player_id")["position"]
+    games = tm["games"][tm["games"].competition_type == "domestic_league"]
+    s = m.sample(min(WINDOW_SAMPLE, len(m)), random_state=SEED)
+    want = []
+    for row in s.itertuples():
+        gw = games[((games.home_club_id == row.to_club_id) | (games.away_club_id == row.to_club_id))
+                   & (games.season == row.feature_season) & (games.date < row.transfer_date)]
+        if len(gw) == 0:
+            want.append(np.nan)
+            continue
+        a = la[la.game_id.isin(set(gw.game_id)) & (la.player_club_id == row.to_club_id)
+               & (la.player_id != row.player_id) & (la.minutes_played > 0)]
+        same = a.player_id.map(pos).fillna("Unknown") == row.position
+        want.append(a.loc[same, "minutes_played"].sum() / (90 * len(gw)))
+    got, want = s.dest_pos_fte.to_numpy(float), np.asarray(want, float)
+    ok = np.isclose(got, want) | (np.isnan(got) & np.isnan(want))
+    r.add(g, f"dest_pos_fte recomputed from raw on {len(s)} random transfers", bool(ok.all()), f"{(~ok).sum()} mismatches")
+    cov = {c: f"{club[c].notna().mean():.0%}" for c in ["to_elo", "from_elo", "dest_pos_fte", "dest_pos_mv_rank"]}
+    r.add(g, "coverage (missing = club not linked to ClubElo, or no tracked league games in S)", "INFO",
+          ", ".join(f"{k} {v}" for k, v in cov.items()))
+
+
+def check_registry(r: Report, t: pd.DataFrame, ps: pd.DataFrame, club: pd.DataFrame) -> None:
     g = "registry"
-    cols = {TRANSFERS: set(t.columns), PLAYER_SEASON: set(ps.columns)}
+    cols = {TRANSFERS: set(t.columns), PLAYER_SEASON: set(ps.columns), CLUB: set(club.columns)}
     missing = [c for c, f in ALL_FEATURES.items() if c not in cols[f.table]]
     r.add(g, "every registered feature exists in its table", not missing, ", ".join(missing))
     bad = sorted(set(ALL_FEATURES) & set(NOT_FEATURES))
     r.add(g, "no label, post-transfer or selection column is registered as a feature", not bad, ", ".join(bad))
     r.add(g, "every registered feature has a time window", all(f.window for f in ALL_FEATURES.values()))
-    other = sorted((set(t.columns) | set(ps.columns)) - set(ALL_FEATURES) - set(NOT_FEATURES))
+    other = sorted((set(t.columns) | set(ps.columns) | set(club.columns)) - set(ALL_FEATURES) - set(NOT_FEATURES))
     r.add(g, "unregistered columns (identifiers etc.; not usable as inputs)", "INFO", ", ".join(other))
 
 
@@ -243,7 +283,8 @@ def main(demo: bool = True) -> int:
     check_season_features(r, t, ps, la)
     check_market_value(r, t, tm["player_valuations"])
     check_windows(r, t, la, tm)
-    check_registry(r, t, ps)
+    check_club_features(r, t, d["club"], la, tm)
+    check_registry(r, t, ps, d["club"])
     report_selection(r, d["funnel"])
 
     table = r.table()

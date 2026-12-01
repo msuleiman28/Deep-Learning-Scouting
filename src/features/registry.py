@@ -22,6 +22,7 @@ class Feature:
 
 TRANSFERS = "transfers_multiseason.csv"
 PLAYER_SEASON = "player_season_features.csv"
+CLUB = "transfer_club_features.csv"
 
 # F0, the player-only features (Plan.md, milestone 2 definitions; D19, D20).
 F0: dict[str, Feature] = {
@@ -50,7 +51,17 @@ CONTEXT: dict[str, Feature] = {
     "dest_league": Feature(TRANSFERS, "destination club's league in season S+1 (fixtures known at t)"),
 }
 
-ALL_FEATURES: dict[str, Feature] = {**F0, **FLAGS, **CONTEXT}
+# Club and player-team fit features (M2.9, experiment E3); src/features/club_features.py.
+CLUB_FEATURES: dict[str, Feature] = {
+    "to_elo": Feature(CLUB, "destination's ClubElo rating, latest snapshot on or before t - 1 day"),
+    "from_elo": Feature(CLUB, "selling club's ClubElo rating, latest snapshot on or before t - 1 day"),
+    "elo_step": Feature(CLUB, "to_elo - from_elo"),
+    "dest_pos_fte": Feature(CLUB, "destination's league minutes in his position, games of season S before t"),
+    "dest_pos_mv_rank": Feature(CLUB, "his value rank among the destination's regulars in his position; values on or before t - 7 days"),
+    "mv_vs_dest_squad": Feature(CLUB, "his log value minus the destination regulars' median; values on or before t - 7 days"),
+}
+
+ALL_FEATURES: dict[str, Feature] = {**F0, **FLAGS, **CONTEXT, **CLUB_FEATURES}
 
 # Never model inputs: the label, post-transfer information, selection rules and audit columns.
 NOT_FEATURES = {
@@ -62,5 +73,9 @@ NOT_FEATURES = {
     "pass_through": "selection rule; uses the 60 days after t (D16)",
     "mv_date": "audit column for log_mv",
     "fs_last_game_date": "audit column for the season features",
+    "to_elo_date": "audit column: ClubElo snapshot behind to_elo",
+    "from_elo_date": "audit column: ClubElo snapshot behind from_elo",
+    "dest_last_game_date": "audit column: last destination game counted in the squad features",
+    "dest_mv_last_date": "audit column: latest incumbent valuation used",
     "split": "train / val / test assignment",
 }

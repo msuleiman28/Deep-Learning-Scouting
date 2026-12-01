@@ -11,7 +11,9 @@ notebook imports nothing from src/ and downloads nothing.
 
 Files:
 - transfers.csv: the 2,865 transfers with the label y, the split, the F0 features, the flags, the
-  leagues and two audit dates (``mv_date``, ``fs_last_game_date``) for the leakage checks.
+  leagues, the club and fit features (M2.9) and the audit dates (``mv_date``, ``fs_last_game_date``,
+  the Elo snapshot dates, the last squad game and the latest incumbent valuation) for the leakage
+  checks.
 - funnel.csv: how the transfers were selected, per feature season.
 - feature_windows.csv: the feature registry (every column, its role and its time window).
 - leakage_checks.csv: the full check table, including the checks that need the raw tables.
@@ -24,7 +26,9 @@ import numpy as np
 import pandas as pd
 
 from src.data.download_data import download_all
-from src.features.registry import CONTEXT, F0, FLAGS, NOT_FEATURES
+from src.features.club_features import AUDIT_COLUMNS as CLUB_AUDIT
+from src.features.registry import CLUB, CLUB_FEATURES, CONTEXT, F0, FLAGS, NOT_FEATURES
+from src.pipelines import build_club_features as bcf
 from src.pipelines import build_player_season_features as bps
 from src.pipelines import build_transfers_multiseason as btm
 from src.pipelines import check_leakage
@@ -39,6 +43,7 @@ def feature_windows() -> pd.DataFrame:
     rows = ([{"column": c, "role": "F0 feature", "table": f.table, "window": f.window} for c, f in F0.items()]
             + [{"column": c, "role": "flag", "table": f.table, "window": f.window} for c, f in FLAGS.items()]
             + [{"column": c, "role": "context", "table": f.table, "window": f.window} for c, f in CONTEXT.items()]
+            + [{"column": c, "role": "club feature", "table": f.table, "window": f.window} for c, f in CLUB_FEATURES.items()]
             + [{"column": c, "role": "not a feature", "table": "", "window": w} for c, w in NOT_FEATURES.items()])
     return pd.DataFrame(rows)
 
@@ -59,19 +64,24 @@ def main() -> None:
         btm.main()
     if not (btm.OUT / "player_season_features.csv").exists():
         bps.main()
+    if not (btm.OUT / CLUB).exists():
+        bcf.main()
     if check_leakage.main(demo=False) != 0:
         raise SystemExit("Leakage checks failed: fix them before exporting the hand-in data.")
 
     t = pd.read_csv(btm.OUT / "transfers_multiseason.csv", parse_dates=["transfer_date"])
     ps = pd.read_csv(btm.OUT / "player_season_features.csv")
     split = pd.read_csv(btm.OUT / "split_multiseason.csv", parse_dates=["transfer_date"])
+    club = pd.read_csv(btm.OUT / CLUB, parse_dates=["transfer_date"])
     data = (t.merge(ps, on=PS_KEY, how="left", validate="one_to_one")
+             .merge(club, on=btm.KEY, how="left", validate="one_to_one")
              .merge(split[btm.KEY + ["split"]], on=btm.KEY, how="left", validate="one_to_one"))
     if data.split.isna().any():
         raise ValueError("some transfers are not in split_multiseason.csv")
     data = data.sort_values(["feature_season", "transfer_date", "player_id"]).reset_index(drop=True)
 
-    columns = ID_COLUMNS + ["split", "y"] + list(F0) + list(FLAGS) + list(CONTEXT) + AUDIT_COLUMNS
+    columns = (ID_COLUMNS + ["split", "y"] + list(F0) + list(FLAGS) + list(CONTEXT) + list(CLUB_FEATURES)
+               + AUDIT_COLUMNS + CLUB_AUDIT)
     HANDIN.mkdir(parents=True, exist_ok=True)
     data[columns].to_csv(HANDIN / "transfers.csv", index=False)
     pd.read_csv(btm.OUT / "transfer_funnel_multiseason.csv").to_csv(HANDIN / "funnel.csv", index=False)

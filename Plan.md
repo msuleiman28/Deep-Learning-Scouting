@@ -119,15 +119,15 @@ tuning anything on the test set.
 | M2.1 | Multi-season transfers + labels from Transfermarkt: milestone 1 funnel per feature season 2014/15 – 2022/23, big-5 selling clubs (D13), `feature_season`, `covid_label` (D9). `src/pipelines/build_transfers_multiseason.py` → `transfers_multiseason.csv` + funnel per season | 1 | ✅ N = **2,865** (2026-11-18) |
 | M2.2 | Fixed time-based split (D10) → `split_multiseason.csv`, committed; label distribution per split (mean, sd, share of 0s, quartile bins) | 1 | ✅ 1,854 / 486 / 525 (2026-11-18). ⚠ File not yet committed: commit it before M2.5. |
 | M2.3 | F0: Transfermarkt player-season features (league minutes, appearances, minutes per appearance, goals/assists/yellow cards per 90, red cards) → `player_season_features.csv` (`python -m src.pipelines.build_player_season_features`); `subs_flag` (D18) and the market-value rule (D19) in `transfers_multiseason.csv` | 1, 3 | ✅ 17,651 player-seasons; all 2,865 transfers covered, no missing values (2026-12-01) |
-| M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01) |
+| M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01). Now 24 checks with the club features (M2.9) |
 | M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge. All preprocessing (imputation, scaling, one-hot) inside a scikit-learn pipeline fitted on the training split only, as in the leakage demo | 3, 4 | ✅ notebook section 4 (2026-12-01); **bar = recent-seasons mean, 0.0750** (D21) |
 | M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ✅ notebook section 5: all four checks pass; R0 0.0767 ± 0.0007, not better than the bar (D22, 2026-12-01) |
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ✅ notebook section 6: **short of information** (D23, 2026-12-01) |
 | M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
-| M2.9 | Club features: Elo for both clubs (D4), used as a fit feature (player level vs destination level), + destination squad depth in the player's position | 3 | ⬜ |
-| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | 🟡 E5 done; reference for E3/E4 is R1 = R0 + `subs_flag` (D24, 2026-12-01); E3 waits for M2.9, E4 for M2.8 |
+| M2.9 | Club and player–team fit features: Elo for both clubs (D4) + destination squad depth in his position + his market-value rank among the destination's players in his position + his value vs the squad median. `python -m src.pipelines.build_club_features` → `transfer_club_features.csv` (one row per transfer); 16 hand-checked ClubElo links added; checked by `check_leakage` (dates + squad depth recomputed from raw) and live in the notebook | 3 | ✅ coverage: Elo 99.7% / 96.8%, squad 88.8% (2026-12-01, D25) |
+| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | 🟡 E5 and E3 done; **E3 beats the bar** (0.0678 ± 0.0010, D25); E4 waits for M2.8, E2 to run |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 started (E5), notebook runs top to bottom in ~45 s (2026-12-01); rest of 7, 8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 started (E5, E3), notebook runs top to bottom in ~50 s (2026-12-01); rest of 7, 8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -151,8 +151,8 @@ the verdict; each log row names its reference run):
 | Order | Run | The one change | Reference | Why here (D23) |
 |---|---|---|---|---|
 | 1 | E5 ✅ | + `subs_flag` (D18) | R0 | the level shift costs ~0.004 and hides the features' signal; needs no new data |
-| 2 | E3 | + club features (M2.9) | R1 = R0 + `subs_flag` (D24) | new information: the destination club |
-| 3 | E4 | + EA FC features (M2.8), with a "source available" flag | best run so far | new information: richer player description |
+| 2 | E3 ✅ | + club and fit features (M2.9) | R1 = R0 + `subs_flag` (D24) | new information: the destination club |
+| 3 | E4 | + EA FC features (M2.8), with a "source available" flag | E3 (D25) | new information: richer player description |
 | 4 | E2 | L1 penalty: Lasso vs the M1 model (α chosen inside the training seasons, as for ridge, D21); weight decay on R0 as a separate run | M1 model / R0 | a diagnostic now: which features carry the little signal there is |
 
 **M2.1 / M2.2 results (2026-11-18):**
@@ -235,6 +235,40 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D25. Club and fit features (M2.9) and E3: the first model to beat the
+  bar** (2026-12-01):
+  - **Features** (`src/features/club_features.py`; dated before the
+    transfer, checked by script and notebook):
+    - `to_elo`, `from_elo`, `elo_step`
+    - `dest_pos_fte`: the destination's league minutes in his position
+      in season S ÷ 90 × its games
+    - `dest_pos_mv_rank`: his value rank among the destination's regulars
+      (≥ 450 minutes) in his position
+    - `mv_vs_dest_squad`: his log value minus the regulars' median
+    - **Limitations:** positions are the 2026 snapshot, and season S's
+      squad stands in for the squad at the transfer date.
+  - **ClubElo links:** re-matched for all 292 clubs. 16 hand-checked
+    overrides added (e.g. Eintracht Frankfurt and Villarreal, rejected
+    only because of a close runner-up). Gaziantep FK is left unlinked:
+    ClubElo's candidate is a different club.
+  - **Coverage:** Elo 99.7% (destination) and 96.8% (selling club);
+    squad features 88.8%. The rest are mostly clubs promoted from a
+    league we don't track; they get a missing indicator.
+  - **Results** (validation, 5 seeds):
+
+    | Run | Val MSE | vs R1 (paired 95% CI) | vs bar (paired 95% CI) |
+    |---|---|---|---|
+    | R1 = R0 + `subs_flag` | 0.0747 ± 0.0014 | – | −0.0003 (−0.0047 to +0.0041) |
+    | **E3 = R1 + club features** | **0.0678 ± 0.0010** | −0.0069 (−0.0120 to −0.0017) | −0.0072 (−0.0132 to −0.0015) |
+    | Linear + `subs_flag` + club (side check) | 0.0666 | −0.0069 vs the linear model + flag (−0.0114 to −0.0025) | −0.0084 (−0.0140 to −0.0029) |
+  - **Reading:** the information about the destination does what more
+    rows couldn't (D23), cutting the error by 9%. The signal is in the
+    fit features: on training rows, the value rank and value vs squad
+    correlate 0.28 with playing time, the destination's Elo −0.14, squad
+    depth ~0. The linear model is as good as the network, slightly
+    better: the gain comes from the features, not the network. Report
+    this honestly.
+  - **E3 is the new reference** ("best run so far") for E4.
 - **D24. E5 result; `subs_flag` stays in the reference** (2026-12-01,
   M2.10):
 
@@ -957,7 +991,7 @@ simple join. All tables live in `data/processed/` unless noted.
 | `data/interim/understat_tm_link.csv` | `understat_id, season ↔ player_id` | match with score | — | later, optional |
 | `data/interim/eafc_tm_link.csv` | `eafc_player_id ↔ player_id` | EA FC ↔ Transfermarkt player match, with score | — | 2 (M2.8), all seasons |
 | `player_season_features.csv` (EA columns) | `player_id, feature_season` | EA FC attributes (§6, item 6) + "EA available" flag | latest EA update on or before the window start (15 May) | 2 (M2.8), all seasons |
-| `club_season_features.csv` | `club_id, feature_season` (+ position for squad depth) | Elo, destination squad depth per position (M2.9) | feature season / before the window | 2 (M2.9) |
+| `transfer_club_features.csv` | `player_id, transfer_date, to_club_id` | Elo (both clubs), destination squad depth in his position, his value rank in that position, his value vs the squad median, + audit dates (M2.9; one row per transfer, since the fit features depend on the player) | Elo: on or before t − 1 day; squad: games of season S before t; values: on or before t − 7 days | 2 ✅ (M2.9) |
 | `leakage_checks.csv`, `leakage_demo.csv` | — | M2.4 check table (PASS / FAIL / INFO / WARN) and the demo's validation MSEs, from `check_leakage` | — | 2 ✅ (M2.4) |
 | `handin/milestone2/run_log.csv` | `run_id` | the one change vs its reference, hyperparameters, seeds, validation MSE mean ± std, date; written by the notebook | — | 2 ✅ (from M2.6: R0, C-shuffle) |
 | `data/interim/team_link.csv` | `wy_team_id ↔ club_id` | Wyscout team ↔ Transfermarkt club, with match score | — | later |

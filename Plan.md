@@ -6,7 +6,7 @@ work isn't duplicated. If a task is not in this plan, raise it with the team
 before doing it. When something changes (a task finishes, a decision is made),
 update the **Status** and **Decisions** sections in the same commit.
 
-Last updated: 2026-11-04
+Last updated: 2026-12-01
 
 ## 1. Goal
 
@@ -37,9 +37,9 @@ milestones.
 | Constant-mean and linear-regression baselines | ✅ cross-validation MSE 0.0756 / 0.0799; test MSE 0.0943 / 0.1041 |
 | Player features table for clustering (§5, step 3): per-90 stats + location features, 2,561 players | ✅ `data/processed/player_features.csv` |
 | **Player-role clustering** (§5, D14): 12 roles, 1,947 players | ✅ `data/processed/player_roles.csv`, `notebooks/side_work/03_player_roles.ipynb` |
-| EA FC light add-on (D12): download, 2017/18 matching, role-cluster check, optional baseline features | ⬜ to do, **not a dependency** |
-| Milestone 1 hand-in notebook, in the brief's five parts + roles (D15) | ✅ `handin/milestone1/` (notebook + data); team text still to write |
-| Milestone 1 written report | ⬜ to do |
+| EA FC light add-on (D12): download, 2017/18 matching, role-cluster check, optional baseline features | ⏭ not done (optional); EA work moved to M2.8 |
+| Milestone 1 hand-in notebook, in the brief's five parts + roles (D15) | ✅ `handin/milestone1/` (notebook + data + team text) |
+| Milestone 1 written report | ✅ handed in; graded 9/10, professor's answer under Milestone 2 |
 
 N = 267 is under the 300 threshold in our proposal, so milestone 1 follows the
 proposal's mitigation: **small models, few features**. After milestone 1 the
@@ -53,29 +53,148 @@ multi-season dataset removes that limit (D7, D11).
   it: if the download or the matching runs into trouble, drop the add-on
   rather than delay the milestone.
 
+### Milestone 2: full data, verified pipeline, first neural model
+
+**The professor's answer to our milestone 1 report:**
+
+> Your diagnosis is right. With 267 rows and player only features, predicting
+> the average should win, and it does.
+>
+> Do experiment 3 first. Ten times more rows answers the question your other
+> two only circle around, which is whether you are short of data or short of a
+> model. Lasso and new features get much more informative once you know that.
+>
+> On the substitution rule, add a simple before and after 2021 flag rather
+> than a full season feature.
+
+What it changes:
+- **Experiment 3 of our report (≈ 10× more rows) comes first** (D17). On the
+  full data we first answer "short of data, or short of a model?" with a
+  learning curve over training-set size: the **data-size verdict**, M2.7.
+  The other two experiments, Lasso and new features, come after it and are
+  interpreted through it.
+- **Substitution rule:** a single before/after-2021 flag, not a per-season
+  feature (D18).
+
+**The brief's rubric (15 points)** and what we hand in for each criterion.
+Staying on the milestone 1 subset scores zero on criterion 1, and so does
+tuning anything on the test set.
+
+| Rubric criterion | Pts | Full marks (brief) | Our deliverable |
+|---|---|---|---|
+| 1. Data at full scale, clean splits | 3 | Full data (or a justified subset). Splits fixed before experiments. Label distribution per split. Leakage check. | Multi-season big-5 dataset (D13, N = 2,865). Time-based split (D10) committed **before** any experiment. Label distribution per split (done, M2.2). Automated leakage and duplicate checks (M2.4). Scalers fitted on the training split only. The milestone 1 leakage demo, re-run on the full data. |
+| 2. Pipeline verification | 3 | All four checks shown and interpreted: initial loss, overfit one batch, label-shuffle control, learning curves | For the MLP, each with one interpreting sentence: **(a)** initial loss vs its expected value (sigmoid output starts at ≈ 0.5, so MSE ≈ Var(y) + (ȳ − 0.5)² ≈ 0.078 on train; ≈ Var(y) if the output bias starts at logit(ȳ)); **(b)** overfit one batch (e.g. 32 rows) to training MSE ≈ 0; **(c)** label-shuffle control: validation MSE no better than the constant mean; **(d)** learning curves over epochs and over training-set size (the latter shared with M2.7). |
+| 3. Experiments | 4 | ≥ 3 experiments beyond M1, **one change each**, logged with hyperparameters and validation results. Best beats M1, or a clear explanation why not. | R0 + the data-size experiment E1 + ≥ 3 single-change runs, 5 seeds each, in `experiments/run_log.csv`. Each result is compared with the seed spread. Choices are explained by the data-size verdict. Two changes in one run (e.g. learning rate *and* batch size) cost a point. |
+| 4. Evaluation and error analysis | 3 | Metric fits the task. All models on the same test set. Seed std or CI. ≥ 2 concrete error observations. | MSE (the metric choice explained, as in milestone 1) + RMSE + the "overestimated by ≥ 0.25" count. **One test table**, test season used once: constant mean, M1 baseline, M1 model, best model, each ± seed std with a bootstrap CI. ≥ 2 concrete error observations. Never report validation as test. |
+| 5. Reproducibility and communication | 2 | Restart-and-run-all works (checkpoints allowed). Seeds fixed. Clear sections. Short report with plan. | `handin/milestone2/` notebook runs top to bottom after a restart, from small exported CSVs (D15), loading saved MLP checkpoints if training is slow (noted in a comment). Seeds fixed. ~3-page report with the final-submission plan and who did what. |
+
+**Rules from the brief:**
+- A negative result with a sound explanation can earn full marks on
+  criterion 3.
+- A gain smaller than the test-set confidence interval or the seed spread
+  counts as **no gain**, unless we say so ourselves.
+- Not graded, but required: keep API keys and tokens (our Kaggle token) out
+  of notebooks, outputs, reports and GitHub.
+
+**Definitions:**
+- **F0, the player-only features:** the Transfermarkt player-season features
+  of M2.3 (minutes share `prev_share_tm`, starts, goals and assists per 90,
+  cards, age, log market value, position). They play the role of milestone
+  1's player features, whose Wyscout per-90 stats don't exist for other
+  seasons.
+- **M1 model:** milestone 1's linear regression, re-fitted on F0 and the full
+  training split, so the comparison is fair.
+- **M1 baseline:** milestone 1's best baseline, the constant training mean.
+- **R0:** the reference MLP on F0. Its hyperparameters are fixed in M2.6 and
+  logged; every experiment states which run it changes.
+
+**Tasks, in order** (status in the right column):
+
+| # | Task | Rubric | Status |
+|---|---|---|---|
+| M2.1 | Multi-season transfers + labels from Transfermarkt: milestone 1 funnel per feature season 2014/15 – 2022/23, big-5 selling clubs (D13), `feature_season`, `covid_label` (D9). `src/pipelines/build_transfers_multiseason.py` → `transfers_multiseason.csv` + funnel per season | 1 | ✅ N = **2,865** (2026-11-18) |
+| M2.2 | Fixed time-based split (D10) → `split_multiseason.csv`, committed; label distribution per split (mean, sd, share of 0s, quartile bins) | 1 | ✅ 1,854 / 486 / 525 (2026-11-18). ⚠ File not yet committed: commit it before M2.5. |
+| M2.3 | F0: Transfermarkt player-season features (minutes share, starts, goals/assists per 90, cards, age, market value, position; some are already in `transfers_multiseason.csv`) + `subs_flag` (D18) → `player_season_features.csv` | 1, 3 | ⬜ |
+| M2.4 | Leakage and split checks, as automated tests: every feature has a source date before the window start (15 May); market value is the latest valuation before it (the milestone 1 leak); no duplicate transfers and no transfer in two splits; scalers fitted on train only; label-window and selection-rule audit; the milestone 1 leakage demo re-run on the full data | 1 | ⬜ |
+| M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge | 3, 4 | ⬜ |
+| M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ⬜ |
+| M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ⬜ |
+| M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
+| M2.9 | Club features: Elo for both clubs (D4), used as a fit feature (player level vs destination level), + destination squad depth in the player's position | 3 | ⬜ |
+| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `experiments/run_log.csv` | 3 | ⬜ |
+| M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what) | 5 | ⬜ |
+
+**Reading the data-size verdict (M2.7):**
+- **Validation MSE still falling at 100%, with a large train–validation
+  gap: short of data.** Regularisation and smaller models come first (E2).
+  The only lever for more rows is widening the selling clubs, so revisit
+  D13.
+- **Flat from a few hundred rows on, close to the constant mean: short of
+  information.** Player-only features are used up and a bigger network won't
+  help; gains must come from club and fit features (E3) and EA FC (E4).
+- **Falling below the constant mean as N grows:** milestone 1's failure was
+  sample size. Keep the MLP and widen it only as far as validation supports.
+
+**Experiments after E1** (one change each; order and interpretation follow
+the verdict; each log row names its reference run):
+
+| Run | The one change | Reference |
+|---|---|---|
+| E2 | L1 penalty: Lasso vs the M1 model (α chosen on validation); weight decay on R0 as a separate run | M1 model / R0 |
+| E3 | + club features (M2.9) | best run so far |
+| E4 | + EA FC features (M2.8), with a "source available" flag | best run so far |
+| E5 | + `subs_flag` (D18) | best run so far |
+
+**M2.1 / M2.2 results (2026-11-18):**
+- **Rule:** milestone 1's funnel per season window; "big-5 selling player" =
+  ≥ 450 big-5 league minutes in the feature season, from Transfermarkt
+  appearances (replaces ≥ 450 Wyscout minutes; not
+  `clubs.domestic_competition_id`, which is the club's league today).
+- **Check:** the 2017/18 slice contains all 267 milestone 1 transfers with
+  identical labels, plus 4 players Wyscout didn't have.
+- **Per feature season (2014/15 → 2022/23):** 167, 194, 254, 271, 333, 287,
+  348, 486, 525. 1,755 players; 206 appear in both train and test (different
+  seasons).
+
+  | Split | N | mean y | sd | y = 0 | y < 0.25 | y > 0.75 |
+  |---|---|---|---|---|---|---|
+  | train (2014/15 – 2020/21) | 1,854 | 0.477 | 0.278 | 3.6% | 24.7% | 20.4% |
+  | val (2021/22) | 486 | 0.430 | 0.273 | 3.9% | 31.5% | 14.4% |
+  | test (2022/23) | 525 | 0.425 | 0.267 | 3.4% | 31.2% | 13.5% |
+- **Label drift:** mean y falls from ≈ 0.50 (feature seasons 2014/15 –
+  2017/18) to ≈ 0.43 (2021/22 – 2022/23), and regular starters become rarer.
+  Likely cause: five substitutes (permanent from 2020–22), so fewer full 90s.
+  The training mean is therefore biased for val/test. Handled by the
+  recent-seasons mean baseline (M2.5) and `subs_flag` (D18, E5).
+- **Leakage found:** milestone 1's `dest_comp` is the club's league in 2026.
+  Replaced by `dest_league` / `from_league`, each club's league in that
+  season from `games`.
+
+Understat player features stay last (§6 build order) and are only added if
+they improve validation. Team-style clustering and weakness features stay
+in later milestones; M2.9's squad depth is their first, simple version.
+
+**Gate:** if no MLP beats the best baseline on validation by more than the
+seed spread, keep it small and report a negative result with its
+explanation, using the data-size verdict. The brief allows full marks on
+criterion 3 for that.
+
 ### Later milestones (in this order)
 
-1. **Multi-season dataset** (§6): transfers after each feature season, with
-   player features from Transfermarkt, Understat and EA FC (D8, D11).
-   This is what makes a non-small neural model possible. Estimated N:
-
-   | Player source | Feature seasons | N |
-   |---|---|---|
-   | Understat | 2014/15 – 2020/21 | **≈ 1,950**, about 7× milestone 1 |
-   | EA FC, big-5 selling clubs | 2015/16 – 2022/23 | **≈ 2,800** |
-   | EA FC, any selling league (D13, open) | 2015/16 – 2022/23 | up to **≈ 5,800** |
-2. **Team-style features and clustering:** team style vectors and clusters.
+1. **Team-style features and clustering:** team style vectors and clusters.
    Rich version from Wyscout for 2017/18. A multi-season version from:
    - Transfermarkt formations
    - Understat shot/xG profiles
    - Elo
    - possibly EA FC team ratings and tactics settings (§6, item 6)
-3. **Team weakness features:** where each squad was weak or thin, expressed in
+2. **Team weakness features:** where each squad was weak or thin, expressed in
    player roles and positions (e.g. few minutes from ball-winning midfielders).
    With EA FC (D11), roles can be described for every position in every
    season, not only for Wyscout 2017/18.
-4. **Neural fit model** (§8).
-5. **Evaluation:**
+3. **Neural fit model** (§8, steps 2–3): player and team encoders, then
+   ranking. Milestone 2 builds only step 1, the plain MLP.
+4. **Evaluation:**
    - a single run on the time-based test season (D10)
    - case studies ranking candidates for 2–3 teams
    - a comparison with the rich-feature Wyscout 2017/18 model
@@ -83,8 +202,6 @@ multi-season dataset removes that limit (D7, D11).
 
 Rough timing from the proposal: features weeks 6–7, neural model weeks 8–10,
 tuning weeks 11–12, back-test and case studies week 13, poster week 14.
-**Gate:** if the network doesn't beat the constant mean in validation by the
-end of week 9, shrink it and report that honestly.
 
 ### Already built, outside the milestones
 
@@ -95,9 +212,10 @@ end of week 9, shrink it and report that honestly.
   season.
 
 **Result to keep in mind:** neither the linear regression nor the club context
-beats the constant mean on the milestone 1 transfers. Player-only and club-only
-information does not predict playing time there, so the project's value has to
-come from **player–team fit** and from **more data**.
+beats the constant mean on the milestone 1 transfers, and the professor agrees
+that with 267 rows and player-only features the average should win. Whether
+that is a data problem or an information problem is what M2.7 answers; the
+project's value has to come from **player–team fit** and from **more data**.
 
 ## 3. Decisions
 
@@ -106,41 +224,62 @@ come from **player–team fit** and from **more data**.
 - **D3. Manager at summer transfers** (low priority): 21% of transfers have a
   different manager before and after the move. Keep the strict pre-transfer
   definition, or use the manager in the first game after the transfer?
-- **D9. COVID-affected labels:** transfers after the 2018/19 and 2019/20
-  seasons have labels in the stoppage, or in seasons with 5 substitutes,
-  crowded fixtures and no fans. Keep them with a `covid_label` flag
-  (≈ 1,950 transfers) or drop them (≈ 1,300)? Recommendation: keep them with
-  the flag, and report results with and without them. With EA FC seasons
-  (D11, big-5 selling clubs) the same choice is ≈ 2,800 vs ≈ 2,200.
-- **D10. Multi-season split:** recommendation is a **time-based split**: test
-  on transfers after the 2020/21 season (≈ 390, with normal 2021/22 labels)
-  and train/validate on the earlier seasons. This replaces the random split
-  for later milestones; `split.csv` stays the milestone 1 split. With EA FC
-  adopted alongside Understat (D11), there are two candidate test seasons:
-  - **After 2020/21** (≈ 390): both Understat and EA FC features exist, so
-    the test rows look like the training rows.
-  - **After 2022/23** (≈ 540, normal 2023/24 labels): more recent and
-    larger, but EA FC only, because Understat stops at 2020/21. The model
-    would have to cope with missing Understat features, or be compared as
-    an EA-only model.
-- **D13. Selling clubs outside the big 5?** EA FC covers more leagues than
-  Understat. With non-big-5 selling clubs, N is ≈ 5,800 over 2015/16 –
-  2022/23, vs ≈ 2,800 big-5 only.
-  - The 5,800 is an **upper bound**. It counts every league Transfermarkt
-    tracks, but EA's licensed leagues change by edition (e.g. Russia removed
-    in 2022; Ukraine and Serbia mostly missing; generated names for some
-    Brazilian players).
-  - Those transfers would have EA features but **no Understat features**,
-    because Understat only covers the big 5.
-  - The estimate uses the D7 method, re-run 2026-11-04 with the old
-    all-competitions label (D2 lowers it slightly). Per feature season, big
-    5 / other leagues: 2015/16 202 / 204, 2016/17 264 / 262, 2017/18
-    282 / 281, 2018/19 343 / 336, 2019/20 297 / 322, 2020/21 389 / 474,
-    2021/22 499 / 531, 2022/23 539 / 568.
-
-  Until the team decides, §6 keeps big-5 selling clubs.
-
 ### Made
+
+- **D17. Data-size verdict first** (2026-12-01, from the professor's answer
+  to milestone 1):
+  - Our report proposed three experiments: Lasso, new features, and ≈ 10×
+    more rows. The professor asked for the rows first, because they answer
+    whether we are short of data or short of a model.
+  - So the first experiment on the full data is E1 (M2.7): baselines and the
+    MLP on random training subsets from 267 rows (milestone 1's size) up to
+    all 1,854, scored on validation. Lasso (E2) and new features (E3, E4)
+    follow and are interpreted through it.
+  - It also provides criterion 2's learning curve over training-set size.
+- **D18. Substitution rule: one before/after-2021 flag** (2026-12-01, the
+  professor's suggestion), not a per-season feature:
+  - `subs_flag = 1` if the transfer window starts in 2021 or later (feature
+    season ≥ 2020/21, i.e. `transfer_date` ≥ 2021-05-15, label seasons
+    2021/22 on), else 0.
+  - A per-season feature can't work with a time split anyway: validation
+    and test seasons never appear in training.
+  - Label season 2020/21 also had five substitutes in most leagues; it is
+    already marked by `covid_label` (feature season 2019/20). The two flags
+    don't overlap, and together they mark every label season with five
+    substitutes.
+  - Only 348 training rows (feature season 2020/21) have `subs_flag = 1`,
+    while every validation and test row does. In effect it is a level shift
+    learned from one season; say so in the report.
+  - The drift was seen in the per-split label table the rubric asks for,
+    which includes test. The flag is fixed by the rule date, not tuned, and
+    its effect is judged on validation only (E5).
+- **D9. COVID-affected labels: keep with a flag** (2026-11-18). Transfers
+  after the 2018/19 and 2019/20 seasons have labels in the stoppage, or in
+  seasons with 5 substitutes, crowded fixtures and no fans. They stay in the
+  training data with `covid_label = 1`; validation results are reported with
+  and without them.
+- **D10. Multi-season split: time-based, test = transfers after 2022/23**
+  (2026-11-18). Replaces the random split from milestone 2 on; `split.csv`
+  stays the milestone 1 split.
+  - **Train:** transfers after feature seasons 2014/15 – 2020/21.
+  - **Validation:** transfers after 2021/22 (≈ 500), for every choice.
+  - **Test:** transfers after 2022/23 (≈ 540, normal 2023/24 labels), used
+    once, in M2.11.
+  - Why: the largest and most recent test set, and it tests what a scout
+    would do: train on the past, predict the next window. Cost: Understat
+    stops at 2020/21, so validation and test rows have no Understat
+    features; Understat is at most an optional add-on (§6 puts it last).
+  - The same player can appear in different seasons on different sides of
+    the split; acceptable for a time split, and reported.
+- **D13. Selling clubs: big 5 only** (2026-11-18). ≈ 2,800 transfers instead
+  of up to ≈ 5,800: EA's licensed leagues change by edition (e.g. Russia
+  removed in 2022, generated names for some Brazilian players), so outside
+  the big 5 the features would be patchy. Destinations can be any league
+  Transfermarkt tracks. Per-season counts (D7 method, 2026-11-04, big 5 /
+  other): 2015/16 202 / 204, 2016/17 264 / 262, 2017/18 282 / 281, 2018/19
+  343 / 336, 2019/20 297 / 322, 2020/21 389 / 474, 2021/22 499 / 531,
+  2022/23 539 / 568. Revisit only if the learning curve shows we're
+  data-limited.
 
 - **D1. Milestone 1 data** (2026-10-21): keep the current window (transfers
   15 May 2018 – 15 Feb 2019, ≥ 450 Wyscout minutes) with a small model.
@@ -210,6 +349,8 @@ come from **player–team fit** and from **more data**.
        cross-validation.
   - The clustering itself stays Wyscout-based, and no milestone 1
     deliverable depends on EA. If the add-on causes trouble, drop it.
+  - **Outcome:** not done in milestone 1. The EA work moved to M2.8 for
+    every season; the 2017/18 role check (§5, step 5) can reuse it.
 - **D8. Understat is acceptable** (2026-11-04, approved by the professor):
   use the published copy (`douglasbc/scraping-understat-dataset`, commit
   `87960c2`) for the course project. Understat's `robots.txt` asks not to be
@@ -327,20 +468,37 @@ come from **player–team fit** and from **more data**.
 
 ### Evaluation protocol
 
-- Milestone 1: `data/processed/split.csv` is the fixed split. Later
-  milestones: the time-based split (D10).
+- Milestone 1: `data/processed/split.csv` is the fixed split. Milestone 2
+  onwards: the time-based split (D10) in
+  `data/processed/split_multiseason.csv`, committed before any experiment
+  and never regenerated unless a decision changes the rows.
+- Every neural run is repeated over **5 seeds**; report validation MSE
+  mean ± std. A change counts only if it beats its reference by more than
+  that spread. Every run goes into `experiments/run_log.csv` (run id, the one
+  change vs its reference, hyperparameters, seeds, validation MSE mean and
+  std, date). **One change per run:** changing two things at once (e.g.
+  learning rate and batch size) makes the result unattributable and costs
+  marks.
 - **All choices (features, architecture, hyperparameters, number of clusters
   when used as features) are made on training/validation data only.**
   Milestone 1 uses `RepeatedKFold(5 splits, 10 repeats, random_state=42)`, as
-  in notebook 01. Later milestones use validation on the seasons before the
-  test season.
+  in notebook 01. From milestone 2, choices use the validation season
+  (2021/22, D10).
+- **Preprocessing statistics** (scalers, imputation values, any encoding
+  learned from data) are fitted on the training split only, then applied to
+  validation and test.
 - **Test transfers are used once, in the final evaluation.** Each extra look
-  makes the test score less trustworthy.
+  makes the test score less trustworthy. Never report a validation score as
+  a test score.
 - Metric: MSE, with RMSE also reported. The bar is the best baseline on the
   same split. On the milestone 1 split that's the constant mean
-  (cross-validation MSE 0.0756 ± 0.0096; test MSE 0.0943). Quote the spread of the
-  cross-validation or validation scores with every comparison: differences
-  smaller than that are noise.
+  (cross-validation MSE 0.0756 ± 0.0096; test MSE 0.0943); on the milestone
+  2 split it is set by M2.5. Quote the spread of the cross-validation or
+  validation scores with every comparison: differences smaller than that are
+  noise.
+- **No-gain rule (from the brief):** a gain smaller than the seed spread
+  (validation) or the bootstrap CI (test) counts as no gain, unless we say
+  so explicitly. A negative result with a sound explanation is acceptable.
 
 ### Leakage
 
@@ -351,6 +509,9 @@ come from **player–team fit** and from **more data**.
   stats would mix matches from before and after the move.
 - Post-transfer columns (e.g. `dest_mgr_change_in_window`) are **diagnostics
   only** and never model inputs.
+- **Transfermarkt market value:** the latest valuation dated before the
+  window start (15 May). A later valuation is milestone 1's leakage demo:
+  it "improved" test MSE from 0.094 to 0.081.
 - **EA FC ratings:**
   - For each feature season, use each player's **latest EA update dated on
     or before the start of that season's transfer window (15 May)**,
@@ -364,9 +525,9 @@ come from **player–team fit** and from **more data**.
 
 - **Milestone 1 (N = 267):** small models, at most about 20 model inputs,
   regularisation, several random seeds.
-- **Later milestones (N ≈ 1,950 with Understat; ≈ 2,800 – 5,800 with EA FC,
-  see D11):** larger networks are allowed. Their size is justified by
-  validation results, not set in advance.
+- **Milestone 2 on (N = 2,865; 1,854 training rows, D13):** larger networks
+  are allowed. Their size is justified by validation results and the
+  data-size verdict (D17), not set in advance.
 
 ### Code and data
 
@@ -375,8 +536,11 @@ come from **player–team fit** and from **more data**.
 - Reusable code goes in `src/`; notebooks are numbered (`01_`, `02_`, …) and
   call `src/`.
 - Outputs go to `data/processed/` (model-ready) or `data/interim/` (matching
-  tables and other intermediates). Only `split.csv` is committed. Never
-  commit raw data (D8).
+  tables and other intermediates). Only the two split files (`split.csv`,
+  `split_multiseason.csv`) are committed. Never commit raw data (D8).
+- **Secrets:** API keys and tokens (e.g. the Kaggle token) stay in
+  `~/.kaggle/kaggle.json` or an environment variable, never in notebooks,
+  outputs, reports or Git.
 - **EA FC data:**
   - Downloaded only through `src/data/download_data.py`, pinned like the
     sources in D5 (Kaggle dataset version, currently 4, + MD5).
@@ -489,7 +653,7 @@ for example "ball-winning midfielder" vs "deep playmaker".
 Leakage: 2017/18 data only, and every transfer is after May 2018, so the roles
 are pre-transfer.
 
-## 6. Multi-season dataset (first milestone after milestone 1)
+## 6. Multi-season dataset (milestone 2)
 
 **Build order** (decided 2026-11-04; keeps D8 and D11, only orders the work):
 
@@ -505,7 +669,10 @@ are pre-transfer.
 1. **Transfers and labels:**
    - Generalise notebook 01's funnel and `time_share` label to every feature
      season the player sources cover: 2014/15 – 2020/21 for Understat,
-     2015/16 – 2022/23 for EA FC (D11).
+     2015/16 – 2022/23 for EA FC (D11). **Built (M2.1):** 2014/15 –
+     2022/23, big-5 selling clubs, N = 2,865. The 167 rows from 2014/15
+     have no EA update, so in milestone 2 (without Understat) they have
+     Transfermarkt features only.
    - Window per season: 15 May after the season – 15 Feb the following year.
    - Same filters as milestone 1: club-to-club moves, no loan returns, first
      move per player, no loan pass-throughs (D16), destination club with ≥ 10
@@ -539,8 +706,9 @@ are pre-transfer.
 5. **Coverage:**
    - Understat only covers the big 5, so the **player** features need a
      big-5 feature season; destinations can be anywhere Transfermarkt
-     covers. EA FC covers more selling leagues, but §6 stays big-5 until D13
-     is decided.
+     covers. EA FC covers more selling leagues, but D13 keeps the selling
+     clubs big-5 (revisit only if the data-size verdict, D17, says we're
+     short of data).
    - **The two player sources cover different seasons** (D8, D11):
 
      | Feature seasons | Player features available |
@@ -618,11 +786,14 @@ simple join. All tables live in `data/processed/` unless noted.
 | `split.csv` | same as above | `train` / `test` | fixed | 1 ✅ |
 | `player_features.csv` | `wy_id` | identity, role, minutes, per-90 event stats, pass accuracy, location features | 2017/18 season | 1 ✅ |
 | `player_roles.csv` | `wy_id` | position, role cluster, role name, distance to the cluster centre | 2017/18 season | 1 ✅ |
-| `transfers_multiseason.csv` | `player_id, transfer_date, to_club_id` | label `y`, `feature_season`, `covid_label`, split | as above, per season | later |
-| `data/interim/understat_tm_link.csv` | `understat_id, season ↔ player_id` | match with score | — | later |
-| `player_season_features.csv` | `player_id, feature_season` | Transfermarkt + Understat player features | feature season | later |
-| `data/interim/eafc_tm_link.csv` | `eafc_player_id ↔ player_id` | EA FC ↔ Transfermarkt player match, with score | — | 1 (2017/18 players, D12), later all seasons |
-| `player_season_features.csv` (EA columns) | `player_id, feature_season` | EA FC attributes (§6, item 6) | latest EA update on or before the window start (15 May) | 1 (2017/18 only, D12), later all seasons |
+| `transfers_multiseason.csv` | `player_id, transfer_date, to_club_id` | label `y`, `feature_season`, `covid_label`, baseline columns (`prev_share_tm`, age, position, `log_mv`, leagues) | label: 365 days after the transfer; features: the feature season | 2 ✅ |
+| `split_multiseason.csv` | `player_id, transfer_date, to_club_id` | `train` / `val` / `test` by feature season (D10) | fixed, committed | 2 ✅ |
+| `player_season_features.csv` | `player_id, feature_season` | Transfermarkt player features (F0) + `subs_flag` (D18); Understat columns only if they improve validation | feature season | 2 (M2.3) |
+| `data/interim/understat_tm_link.csv` | `understat_id, season ↔ player_id` | match with score | — | later, optional |
+| `data/interim/eafc_tm_link.csv` | `eafc_player_id ↔ player_id` | EA FC ↔ Transfermarkt player match, with score | — | 2 (M2.8), all seasons |
+| `player_season_features.csv` (EA columns) | `player_id, feature_season` | EA FC attributes (§6, item 6) + "EA available" flag | latest EA update on or before the window start (15 May) | 2 (M2.8), all seasons |
+| `club_season_features.csv` | `club_id, feature_season` (+ position for squad depth) | Elo, destination squad depth per position (M2.9) | feature season / before the window | 2 (M2.9) |
+| `experiments/run_log.csv` | `run_id` | the one change vs its reference, hyperparameters, seeds, validation MSE mean ± std, date | — | 2 (M2.10) |
 | `data/interim/team_link.csv` | `wy_team_id ↔ club_id` | Wyscout team ↔ Transfermarkt club, with match score | — | later |
 | `team_style.csv` | `club_id, season` | team style vector and style cluster | that season | later |
 | `team_weakness.csv` | `club_id, season, position` | where the squad was weak or thin | that season | later |
@@ -637,7 +808,7 @@ Record the choice under Decisions.
 The model dataset builders (`src/pipelines/`) join these tables and are the
 only input to the models.
 
-## 8. Neural fit model (later milestone, multi-season data)
+## 8. Neural fit model (multi-season data: step 1 in milestone 2, steps 2–3 later)
 
 Start simple and add only what validation supports:
 
@@ -685,7 +856,13 @@ more than the spread of the validation scores. The milestone 1 version
 - Removing loan pass-throughs (D16) uses the 60 days after the transfer to
   decide which moves count as signings. It's a selection rule, never a model
   feature.
-  COVID affects the labels for two seasons (D9).
+- COVID affects the labels for two seasons (D9).
+- **Label drift:** mean y falls from ≈ 0.50 (feature seasons 2014/15 –
+  2017/18) to ≈ 0.43 (2021/22 – 2022/23), probably because of five
+  substitutes. `subs_flag` (D18) captures it only as one step, learned from
+  a single training season.
+- 206 players appear in both train and test (in different seasons). This is
+  acceptable for a time split, and reported (D10).
 - Understat data is a third-party scrape with no licence, approved by the
   professor for this course project (D8).
 - EA FC attributes are expert ratings, not observed events. They are shaped

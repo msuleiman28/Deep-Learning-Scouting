@@ -3,6 +3,7 @@ data/interim/*
 data/processed/*
 !data/*/.gitkeep
 !data/processed/split.csv
+!data/processed/split_multiseason.csv
 .claude
 .venv
 __pycache__/

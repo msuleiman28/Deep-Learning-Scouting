@@ -33,6 +33,20 @@ Notes on the sources:
   Understat asks not to be crawled and the repo has no licence: we only
   download the published copy, never redistribute it, and credit the source
   (see Plan.md, decision on Understat permission).
+- EA Sports FC player ratings (Kaggle stefanoleone992/ea-sports-fc-24-complete-player-dataset,
+  CC0) are a milestone 2 source (Plan.md, M2.8) and are fetched separately, because Kaggle needs an
+  API token:
+
+      python src/data/download_data.py --eafc     # also fetch EA FC
+      from src.data.download_data import download_eafc; download_eafc()
+
+  EA FC is pinned by MD5 to Kaggle version 4 (``male_players.csv.zip``, 96,336,675 bytes unzipped)
+  and downloaded with the Kaggle CLI, which reads the token from ``~/.kaggle/`` (never put it in
+  the repo). Without a token, download ``male_players.csv`` by hand from
+  https://www.kaggle.com/datasets/stefanoleone992/ea-sports-fc-24-complete-player-dataset and put
+  the unzipped file in data/raw/eafc/; its size (96,336,675 bytes = version 4) is checked instead
+  of the zip's MD5. (The Reep register was considered for EA <-> Transfermarkt matching, but its
+  ``key_sofifa`` column isn't the SoFIFA id, so it isn't downloaded; D26.)
 """
 
 from __future__ import annotations
@@ -68,6 +82,10 @@ TM_MD5 = {  # pinned snapshot: published 2026-09-05, data current to 2026-07-06
 ELO_URL = ("https://raw.githubusercontent.com/xgabora/Club-Football-Match-Data/"
            "2e8632bc31753bc241171b007683ec36085f6382/data/EloRatings.csv")
 ELO_MD5 = "5e34acea35f33b1a96a494c9cd450ae9"
+
+KAGGLE_EAFC = "stefanoleone992/ea-sports-fc-24-complete-player-dataset"
+EAFC_ZIP, EAFC_MD5 = "male_players.csv.zip", "f6a8e4e2a22f638a1ff807db1003b4c2"   # Kaggle version 4
+EAFC_CSV_BYTES = 96_336_675
 
 UNDERSTAT_BASE = ("https://raw.githubusercontent.com/douglasbc/scraping-understat-dataset/"
                   "87960c218d873b63daabdd851e93adbecab77faa/datasets")
@@ -220,12 +238,50 @@ def download_all(force: bool = False, quiet: bool = False) -> Path:
     return raw
 
 
+def download_eafc(force: bool = False, quiet: bool = False) -> Path:
+    """Fetch the EA FC ratings (Kaggle, needs a token in ~/.kaggle/) into data/raw/eafc/.
+    Returns data/raw. Raises DownloadError on failure."""
+    import subprocess
+
+    raw = find_repo_root() / "data" / "raw"
+    ea_dir = raw / "eafc"
+    ea_dir.mkdir(parents=True, exist_ok=True)
+    failures: list[str] = []
+    zip_path, csv_path = ea_dir / EAFC_ZIP, ea_dir / "male_players.csv"
+    if csv_path.exists() and not force:
+        ok = csv_path.stat().st_size == EAFC_CSV_BYTES
+        print(f"  {csv_path.name}: present (unzipped), size {'OK' if ok else 'WRONG'}") if (not quiet or not ok) else None
+        failures += [] if ok else [csv_path.name]
+    elif zip_path.exists() and not force:
+        ok = file_md5(zip_path) == EAFC_MD5
+        print(f"  {EAFC_ZIP}: already present, checksum {'OK' if ok else 'FAILED'}") if (not quiet or not ok) else None
+        failures += [] if ok else [EAFC_ZIP]
+    else:
+        kaggle = shutil.which("kaggle") or str(Path(sys.executable).with_name("kaggle"))
+        print(f"  {EAFC_ZIP}: downloading from Kaggle ({KAGGLE_EAFC}) ...")
+        res = subprocess.run([kaggle, "datasets", "download", KAGGLE_EAFC, "-f", "male_players.csv",
+                              "-p", str(ea_dir), "-q", "--force"], capture_output=True, text=True)
+        if res.returncode != 0 or not zip_path.exists():
+            print(f"  FAILED: {res.stderr.strip()[:300]}  (Kaggle token in ~/.kaggle/? See the module docstring.)")
+            failures.append(EAFC_ZIP)
+        elif file_md5(zip_path) != EAFC_MD5:
+            print(f"  FAILED: {EAFC_ZIP} checksum differs from Kaggle version 4; ask the team before updating it")
+            failures.append(EAFC_ZIP)
+    if failures:
+        raise DownloadError(f"EA FC incomplete. Failed: {', '.join(failures)}")
+    print(f"Done: EA FC is in {ea_dir}")
+    return raw
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true", help="re-download files that already exist")
+    parser.add_argument("--eafc", action="store_true", help="also fetch EA FC (needs a Kaggle token)")
     args = parser.parse_args()
     try:
         download_all(force=args.force)
+        if args.eafc:
+            download_eafc(force=args.force)
     except DownloadError as exc:
         print(f"\n{exc}")
         sys.exit(1)

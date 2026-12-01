@@ -119,15 +119,15 @@ tuning anything on the test set.
 | M2.1 | Multi-season transfers + labels from Transfermarkt: milestone 1 funnel per feature season 2014/15 – 2022/23, big-5 selling clubs (D13), `feature_season`, `covid_label` (D9). `src/pipelines/build_transfers_multiseason.py` → `transfers_multiseason.csv` + funnel per season | 1 | ✅ N = **2,865** (2026-11-18) |
 | M2.2 | Fixed time-based split (D10) → `split_multiseason.csv`, committed; label distribution per split (mean, sd, share of 0s, quartile bins) | 1 | ✅ 1,854 / 486 / 525 (2026-11-18). ⚠ File not yet committed: commit it before M2.5. |
 | M2.3 | F0: Transfermarkt player-season features (league minutes, appearances, minutes per appearance, goals/assists/yellow cards per 90, red cards) → `player_season_features.csv` (`python -m src.pipelines.build_player_season_features`); `subs_flag` (D18) and the market-value rule (D19) in `transfers_multiseason.csv` | 1, 3 | ✅ 17,651 player-seasons; all 2,865 transfers covered, no missing values (2026-12-01) |
-| M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01). Now 24 checks with the club features (M2.9) |
+| M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01). Now 28 checks with the club features (M2.9) and EA FC (M2.8) |
 | M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge. All preprocessing (imputation, scaling, one-hot) inside a scikit-learn pipeline fitted on the training split only, as in the leakage demo | 3, 4 | ✅ notebook section 4 (2026-12-01); **bar = recent-seasons mean, 0.0750** (D21) |
 | M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ✅ notebook section 5: all four checks pass; R0 0.0767 ± 0.0007, not better than the bar (D22, 2026-12-01) |
 | M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ✅ notebook section 6: **short of information** (D23, 2026-12-01) |
-| M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
+| M2.8 | EA FC: pinned Kaggle download (`python src/data/download_data.py --eafc`, version 4 by MD5, needs a Kaggle token), EA ↔ Transfermarkt matching (date of birth + name, then a club-checked second pass; D26), 43 features from the latest update on or before 15 May (§6, item 6). `python -m src.pipelines.build_eafc_features` → `data/interim/eafc_tm_link.csv`, `player_season_eafc.csv`; checked by `check_leakage` and live in the notebook | 1, 3 | ✅ 99.2% of transfer players matched; EA for 98.2% of transfers (2026-12-01, D26) |
 | M2.9 | Club and player–team fit features: Elo for both clubs (D4) + destination squad depth in his position + his market-value rank among the destination's players in his position + his value vs the squad median. `python -m src.pipelines.build_club_features` → `transfer_club_features.csv` (one row per transfer); 16 hand-checked ClubElo links added; checked by `check_leakage` (dates + squad depth recomputed from raw) and live in the notebook | 3 | ✅ coverage: Elo 99.7% / 96.8%, squad 88.8% (2026-12-01, D25) |
-| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | 🟡 E5 and E3 done; **E3 beats the bar** (0.0678 ± 0.0010, D25); E4 waits for M2.8, E2 to run |
+| M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | 🟡 E5, E3, E4 done; **E3 beats the bar** (0.0678 ± 0.0010, D25); E4 no gain over E3 (D26); E2 to run |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 started (E5, E3), notebook runs top to bottom in ~50 s (2026-12-01); rest of 7, 8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 started (E5, E3, E4), notebook runs top to bottom in ~55 s (2026-12-01); rest of 7, 8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -152,7 +152,7 @@ the verdict; each log row names its reference run):
 |---|---|---|---|---|
 | 1 | E5 ✅ | + `subs_flag` (D18) | R0 | the level shift costs ~0.004 and hides the features' signal; needs no new data |
 | 2 | E3 ✅ | + club and fit features (M2.9) | R1 = R0 + `subs_flag` (D24) | new information: the destination club |
-| 3 | E4 | + EA FC features (M2.8), with a "source available" flag | E3 (D25) | new information: richer player description |
+| 3 | E4 ✅ | + EA FC features (M2.8), with a "source available" flag | E3 (D25) | new information: richer player description |
 | 4 | E2 | L1 penalty: Lasso vs the M1 model (α chosen inside the training seasons, as for ridge, D21); weight decay on R0 as a separate run | M1 model / R0 | a diagnostic now: which features carry the little signal there is |
 
 **M2.1 / M2.2 results (2026-11-18):**
@@ -235,6 +235,39 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D26. EA FC (M2.8) and E4: no gain over E3** (2026-12-01):
+  - **Data:** Kaggle version 4 (MD5-pinned zip; Kaggle token in
+    `~/.kaggle/`, never in the repo). One update per edition, at launch,
+    so season S gets the launch ratings of September S, the latest
+    update on or before 15 May S+1. No leakage (8+ months before the
+    window), but about a season staler than the Transfermarkt features.
+    All feature seasons are covered, including 2014/15, which the plan
+    had wrongly excluded.
+  - **Matching:**
+    - **Pass 1:** same date of birth, name ≥ 80, a clear winner. It
+      links 5,161 of the 5,412 population players.
+    - **Reep, dropped:** the team chose Reep for the remaining
+      players, but its `key_sofifa` column is not the SoFIFA id
+      (Messi 229397 vs 158023, Ronaldo 201200 vs 20801). It agreed
+      with only 2 of 1,690 pass-1 links, all of which are right.
+    - **Pass 2 instead (team decision):** same birth year, name ≥ 90,
+      and club agreement in at least one season. +198 links, all
+      checked by eye, including three pairs of twins with a shared
+      birth date, each matched correctly by club.
+    - **Total:** 99.0% of the population and 99.2% of the transfer
+      players (1,741 of 1,755). Club agreement: 90% of player-seasons;
+      every disagreement we looked at was a club alias (Rennes, Brest)
+      or a move or loan around the September snapshot.
+  - **Features:** 43 columns: the 29 outfield and 6 goalkeeping
+    attributes, overall and potential (all standardised per edition),
+    height, weight, weak foot, both work rates, and `ea_available`.
+  - **E4 = E3 + EA:** 0.0678 ± 0.0006 vs 0.0678 ± 0.0010, difference
+    0.0000 (−0.0020 to +0.0019): no gain. The linear model agrees
+    (0.0667 vs 0.0666). The quality EA measures (`overall` r = 0.16) is
+    already in the market value and the fit features, more up to date.
+    The style ratings hardly relate to playing time. **E3 stays the
+    best run.** For the final milestone, this points to team-side fit
+    (weaknesses, style), not more player detail.
 - **D25. Club and fit features (M2.9) and E3: the first model to beat the
   bar** (2026-12-01):
   - **Features** (`src/features/club_features.py`; dated before the
@@ -912,7 +945,7 @@ are pre-transfer.
 
      | Feature seasons | Player features available |
      |---|---|
-     | 2014/15 | Understat only (no EA update before the window) |
+     | 2014/15 | Understat and EA FC (FIFA 15, Sep 2014; corrected 2026-12-01, D26) |
      | 2015/16 – 2020/21 | Understat **and** EA FC |
      | 2021/22 – 2022/23 | EA FC only (the Understat copy stops at 2020/21) |
 
@@ -925,11 +958,10 @@ are pre-transfer.
    - **EA ↔ Transfermarkt player matching:**
      - EA has dates of birth, so reuse milestone 1's date-of-birth +
        fuzzy-name matcher.
-     - Validate precision against the Reep register
-       (`github.com/withqwerty/reep`, CC0), which has `key_transfermarkt`
-       and `key_sofifa` columns. Precision is measured on the Reep subset
-       with both IDs (~19k people, counted 2026-11-03), which likely
-       over-represents well-known players.
+     - ~~Validate precision against the Reep register~~ (2026-12-01, D26):
+       Reep's `key_sofifa` is not the SoFIFA player id, so it can't be
+       used. Precision is evidenced by exact dates of birth, name scores,
+       a club-agreement audit and eyeballing every second-pass link.
      - Report the match rate per league and season.
      - Output: `data/interim/eafc_tm_link.csv`.
    - **Features:**
@@ -946,8 +978,8 @@ are pre-transfer.
        - The update date column there is `update_as_of`; the Kaggle
          description calls it `fifa_update_date`.
        - The copy is 96,156,653 bytes vs 96,336,675 for Kaggle version 4, so
-         it is probably an earlier version. **Re-check the columns when the
-         download script fetches version 4.**
+         it is probably an earlier version. **Re-checked on version 4
+         (2026-12-01): same 109 columns.**
      - Keep: the 29 detailed outfield attributes, plus the 6
        `goalkeeping_*` attributes for goalkeepers. Also keep
        `overall`, `potential`,
@@ -962,12 +994,13 @@ are pre-transfer.
      - Standardise attributes within each `fifa_version`, because rating
        scales drift between editions.
    - **Coverage:**
-     - EA updates start on 2015-09-10, so check coverage per feature season
-       rather than assuming it.
-     - 2014/15 has no update before its window (15 May 2015).
-     - 2023/24's only update (2023-09-22) is from the start of that season,
-       so it doesn't describe the season. The usable feature seasons are
-       therefore 2015/16 – 2022/23.
+     - **Corrected with Kaggle version 4 (2026-12-01, D26):** the file has
+       **one update per edition**, at launch: FIFA 15 (18 Sep 2014) …
+       FC 24 (22 Sep 2023); 180,021 rows, not millions. So feature season
+       S uses the launch ratings of September S, and every feature season
+       2014/15 – 2022/23 is covered. (The earlier note said EA updates
+       start on 2015-09-10 and 2014/15 wasn't covered; that was wrong for
+       this file.)
      - EA's licensed leagues change by edition. Report the funnel per
        season with and without EA.
    - **EA team table** (`male_teams.csv`: team ratings, tactics settings): a
@@ -989,8 +1022,8 @@ simple join. All tables live in `data/processed/` unless noted.
 | `split_multiseason.csv` | `player_id, transfer_date, to_club_id` | `train` / `val` / `test` by feature season (D10) | fixed, committed | 2 ✅ |
 | `player_season_features.csv` | `player_id, feature_season` | Transfermarkt player-season features (part of F0), for every player with ≥ 450 big-5 league minutes; Understat columns only if they improve validation | feature season | 2 ✅ (M2.3) |
 | `data/interim/understat_tm_link.csv` | `understat_id, season ↔ player_id` | match with score | — | later, optional |
-| `data/interim/eafc_tm_link.csv` | `eafc_player_id ↔ player_id` | EA FC ↔ Transfermarkt player match, with score | — | 2 (M2.8), all seasons |
-| `player_season_features.csv` (EA columns) | `player_id, feature_season` | EA FC attributes (§6, item 6) + "EA available" flag | latest EA update on or before the window start (15 May) | 2 (M2.8), all seasons |
+| `data/interim/eafc_tm_link.csv` | `player_id ↔ ea_player_id` (SoFIFA id) | EA FC ↔ Transfermarkt player match, with score and method (`dob_name`, `birth_year_name_club`); club-agreement audit in `eafc_tm_link_club_agreement.csv` | — | 2 ✅ (M2.8) |
+| `player_season_eafc.csv` | `player_id, feature_season` | 43 EA FC features (§6, item 6, standardised per edition) + `ea_available`, + audit `ea_update_date`, `ea_fifa_version`, `ea_player_id` | latest EA update on or before 15 May S+1 (the launch ratings of September S) | 2 ✅ (M2.8) |
 | `transfer_club_features.csv` | `player_id, transfer_date, to_club_id` | Elo (both clubs), destination squad depth in his position, his value rank in that position, his value vs the squad median, + audit dates (M2.9; one row per transfer, since the fit features depend on the player) | Elo: on or before t − 1 day; squad: games of season S before t; values: on or before t − 7 days | 2 ✅ (M2.9) |
 | `leakage_checks.csv`, `leakage_demo.csv` | — | M2.4 check table (PASS / FAIL / INFO / WARN) and the demo's validation MSEs, from `check_leakage` | — | 2 ✅ (M2.4) |
 | `handin/milestone2/run_log.csv` | `run_id` | the one change vs its reference, hyperparameters, seeds, validation MSE mean ± std, date; written by the notebook | — | 2 ✅ (from M2.6: R0, C-shuffle) |

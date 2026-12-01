@@ -23,6 +23,7 @@ class Feature:
 TRANSFERS = "transfers_multiseason.csv"
 PLAYER_SEASON = "player_season_features.csv"
 CLUB = "transfer_club_features.csv"
+EAFC = "player_season_eafc.csv"
 
 # F0, the player-only features (Plan.md, milestone 2 definitions; D19, D20).
 F0: dict[str, Feature] = {
@@ -61,7 +62,18 @@ CLUB_FEATURES: dict[str, Feature] = {
     "mv_vs_dest_squad": Feature(CLUB, "his log value minus the destination regulars' median; values on or before t - 7 days"),
 }
 
-ALL_FEATURES: dict[str, Feature] = {**F0, **FLAGS, **CONTEXT, **CLUB_FEATURES}
+# EA FC ratings (M2.8, experiment E4); src/data/eafc.py. Version 4 has one update per edition, so
+# season S uses the launch ratings of September S: on or before 15 May S+1, about a season staler
+# than the Transfermarkt features. Ratings standardised within each edition.
+from src.data.eafc import FEATURE_COLUMNS as _EA_COLUMNS   # noqa: E402
+
+EA_FEATURES: dict[str, Feature] = {
+    c: Feature(EAFC, "EA launch ratings of season S (update dated on or before 15 May S+1)" if c != "ea_available"
+               else "1 if the player is linked to EA and has a rating for season S")
+    for c in _EA_COLUMNS
+}
+
+ALL_FEATURES: dict[str, Feature] = {**F0, **FLAGS, **CONTEXT, **CLUB_FEATURES, **EA_FEATURES}
 
 # Never model inputs: the label, post-transfer information, selection rules and audit columns.
 NOT_FEATURES = {
@@ -77,5 +89,8 @@ NOT_FEATURES = {
     "from_elo_date": "audit column: ClubElo snapshot behind from_elo",
     "dest_last_game_date": "audit column: last destination game counted in the squad features",
     "dest_mv_last_date": "audit column: latest incumbent valuation used",
+    "ea_update_date": "audit column: date of the EA update behind the EA features",
+    "ea_player_id": "identifier: EA (SoFIFA) player id",
+    "ea_fifa_version": "audit column: EA game edition used",
     "split": "train / val / test assignment",
 }

@@ -126,8 +126,8 @@ tuning anything on the test set.
 | M2.8 | EA FC: pinned Kaggle download (`python src/data/download_data.py --eafc`, version 4 by MD5, needs a Kaggle token), EA ↔ Transfermarkt matching (date of birth + name, then a club-checked second pass; D26), 43 features from the latest update on or before 15 May (§6, item 6). `python -m src.pipelines.build_eafc_features` → `data/interim/eafc_tm_link.csv`, `player_season_eafc.csv`; checked by `check_leakage` and live in the notebook | 1, 3 | ✅ 99.2% of transfer players matched; EA for 98.2% of transfers (2026-12-01, D26) |
 | M2.9 | Club and player–team fit features: Elo for both clubs (D4) + destination squad depth in his position + his market-value rank among the destination's players in his position + his value vs the squad median. `python -m src.pipelines.build_club_features` → `transfer_club_features.csv` (one row per transfer); 16 hand-checked ClubElo links added; checked by `check_leakage` (dates + squad depth recomputed from raw) and live in the notebook | 3 | ✅ coverage: Elo 99.7% / 96.8%, squad 88.8% (2026-12-01, D25) |
 | M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ✅ all four done (2026-12-01): **E3 beats the bar** (0.0678 ± 0.0010, D25); E5 kept by decision (D24); E4 and E2 no gain (D26, D27) |
-| M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), section 7 done (E5, E3, E4, E2), notebook runs top to bottom in ~70 s (2026-12-01); rest of 7, 8 and the report to come |
+| M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, label bin, squad features, value rank, over-/underestimation (COVID flag: not possible, 0 for every test transfer) | 4 | ✅ notebook section 8: **E3 test MSE 0.0634 ± 0.0009, beats the bar** (D28, 2026-12-01) |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), sections 7 and 8 done (all experiments, test evaluation, error analysis); worksheet exercises E1 – E9 and the student guide's requirements all covered and mapped in tables at the top (2026-12-01 additions: E1 with 5 training + 5 validation decoded examples, E3 training log, learning-rate check 5.7, smallest meaningful difference, combined run table 7.5 with train MSE and the M1 model as the guide's R0, error analysis on validation and test side by side, Colab note); notebook runs top to bottom in ~80 s (2026-12-01); the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -189,7 +189,16 @@ seed spread, keep it small and report a negative result with its
 explanation, using the data-size verdict. The brief allows full marks on
 criterion 3 for that.
 
-### Later milestones (in this order)
+### Later milestones (in this order) — pending the professor's view on scope
+
+> **Scope check (2026-12-01):** the milestone 2 student guide (§8.1) says the final submission,
+> two weeks after milestone 2, is **finishing touches only**: no new architectures, datasets or
+> tasks, no large searches. The items below go beyond that. Team decision: keep them here,
+> **marked pending until the professor confirms what's allowed**. The milestone 2 report's plan
+> lists only in-scope finishing touches (e.g. retrain the best configuration with fixed seeds and
+> save a checkpoint; clean notebook; final table and labelled figures; conclusions and
+> limitations; address the M2 feedback).
+
 
 1. **Team-style features and clustering:** team style vectors and clusters.
    Rich version from Wyscout for 2017/18. A multi-season version from:
@@ -235,6 +244,39 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D28. Test-season evaluation (M2.11), done once** (2026-12-01):
+  - **Protocol (team decision):** the validated models, trained on the
+    training seasons only (no refit on train + val). The networks are
+    retrained with the same seeds and asserted to reproduce their
+    validation predictions exactly. All test predictions come from one
+    cell, and nothing was changed after seeing them.
+
+    | Model | Val MSE | Test MSE | vs bar on test (paired 95% CI) | Overestimated ≥ 0.25 |
+    |---|---|---|---|---|
+    | Constant mean | 0.0769 | 0.0741 | +0.0022 (+0.0009 to +0.0035) | 28.2% |
+    | Recent-seasons mean (bar) | 0.0750 | 0.0719 | – | 26.1% |
+    | M1 model (linear, F0) | 0.0767 | 0.0696 | −0.0022 (−0.0056 to +0.0011) | 27.6% |
+    | R0 (network, F0) | 0.0767 | 0.0701 ± 0.0012 | −0.0018 (−0.0058 to +0.0021) | 28.6% |
+    | **E3 (network, F0 + flag + club)** | 0.0678 | **0.0634 ± 0.0009** | **−0.0084 (−0.0134 to −0.0034)** | 19.0% |
+    | Linear, F0 + flag + club | 0.0666 | 0.0642 | −0.0077 (−0.0128 to −0.0025) | 20.0% |
+  - **Reading:** E3's gain holds on the unseen season, and validation was
+    honest: every model scores slightly better on test, and the order is
+    the same. The network and its linear twin are equal within noise.
+  - **Error analysis:**
+    1. **Predictions shrink to the middle** (sd 0.12 vs 0.27): players
+       who barely played are overestimated by 0.35, regulars
+       underestimated by 0.29. Calibration is good in the middle.
+    2. **Moves out of the five main leagues** are worse than the bar
+       (MSE 0.093 vs 0.081; 37% overestimated). The worst misses are
+       veterans moving abroad.
+    3. **Missing squad features** (mostly promoted clubs): MSE 0.088 vs
+       0.060.
+    4. **Big signings are underestimated** (e.g. N. Jackson to Chelsea):
+       the fee signals intent, but it isn't known when ranking
+       candidates, so it isn't used.
+    5. **Goalkeepers are hardest** (MSE 0.105).
+  - **For future work** (pending the scope check above): team-side fit
+    (thin positions, style) and signals of the club's intent.
 - **D27. E2: Lasso and weight decay, run as diagnostics on the rich
   feature sets** (2026-12-01):
   - **Scope (team decision):** the plan had E2 on the player-only models
@@ -289,7 +331,7 @@ project's value has to come from **player–team fit** and from **more data**.
     (0.0667 vs 0.0666). The quality EA measures (`overall` r = 0.16) is
     already in the market value and the fit features, more up to date.
     The style ratings hardly relate to playing time. **E3 stays the
-    best run.** For the final milestone, this points to team-side fit
+    best run.** For future work, this points to team-side fit
     (weaknesses, style), not more player detail.
 - **D25. Club and fit features (M2.9) and E3: the first model to beat the
   bar** (2026-12-01):

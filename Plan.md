@@ -122,12 +122,12 @@ tuning anything on the test set.
 | M2.4 | Leakage and split checks: `python -m src.pipelines.check_leakage` recomputes each check from the raw tables and prints PASS / FAIL (→ `leakage_checks.csv`): split integrity and sizes, no duplicates, season features only from games before the transfer (D20), market value dated ≥ 7 days before it (D19), `y` and `prev_share_tm` windows recomputed on 100 random transfers, feature registry (`src/features/registry.py`), selection-rule audit; plus the milestone 1 leakage demo on **validation** (→ `leakage_demo.csv`). Re-run after every new feature | 1 | ✅ 17 passed, 0 failed; each check shown to catch a deliberate error (2026-12-01) |
 | M2.5 | Baselines on F0, validation MSE: constant mean, recent-seasons mean (last two training seasons, for the label drift), mean per position, "plays as much as last year", M1 model (linear regression), ridge. All preprocessing (imputation, scaling, one-hot) inside a scikit-learn pipeline fitted on the training split only, as in the leakage demo | 3, 4 | ✅ notebook section 4 (2026-12-01); **bar = recent-seasons mean, 0.0750** (D21) |
 | M2.6 | PyTorch MLP R0 on F0 (sigmoid output, MSE) + the four verification checks | 2 | ✅ notebook section 5: all four checks pass; R0 0.0767 ± 0.0007, not better than the bar (D22, 2026-12-01) |
-| M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ⬜ |
+| M2.7 | **E1, data-size verdict (the professor's priority):** constant mean, M1 model and R0 trained on random training subsets of 267 rows (milestone 1's size), 25%, 50%, 75% and 100%, 5 draws per size, scored on validation. Read the verdict as described below. This is also criterion 2's learning curve over training-set size | 2, 3 | ✅ notebook section 6: **short of information** (D23, 2026-12-01) |
 | M2.8 | EA FC: pinned Kaggle download, EA ↔ Transfermarkt matching (date of birth + fuzzy name, Reep precision check), features from the latest update on or before 15 May (§6, item 6). Can run in parallel with M2.3–M2.7; only E4 needs it | 1, 3 | ⬜ |
 | M2.9 | Club features: Elo for both clubs (D4), used as a fit feature (player level vs destination level), + destination squad depth in the player's position | 3 | ⬜ |
 | M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ⬜ |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, COVID and subs flags, label bin, over-/underestimation | 4 | ⬜ |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–5 (data, split, leakage checks run live, baselines, R0 + sanity checks) done and run top to bottom in ~25 s (2026-12-01); 6–8 and the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict) done and run top to bottom in ~40 s (2026-12-01); 7–8 and the report to come |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -140,15 +140,20 @@ tuning anything on the test set.
 - **Falling below the constant mean as N grows:** milestone 1's failure was
   sample size. Keep the MLP and widen it only as far as validation supports.
 
+**Result (2026-12-01, D23): short of information.** The curves are flat
+from 50% to 100% within twice the draw spread, and at full size no better
+than the constant mean beyond noise. So D13 stays, and the experiments
+below run in the order the verdict gives.
+
 **Experiments after E1** (one change each; order and interpretation follow
 the verdict; each log row names its reference run):
 
-| Run | The one change | Reference |
-|---|---|---|
-| E2 | L1 penalty: Lasso vs the M1 model (α chosen on validation); weight decay on R0 as a separate run | M1 model / R0 |
-| E3 | + club features (M2.9) | best run so far |
-| E4 | + EA FC features (M2.8), with a "source available" flag | best run so far |
-| E5 | + `subs_flag` (D18) | best run so far |
+| Order | Run | The one change | Reference | Why here (D23) |
+|---|---|---|---|---|
+| 1 | E5 | + `subs_flag` (D18) | R0 | the level shift costs ~0.004 and hides the features' signal; needs no new data |
+| 2 | E3 | + club features (M2.9) | best run so far | new information: the destination club |
+| 3 | E4 | + EA FC features (M2.8), with a "source available" flag | best run so far | new information: richer player description |
+| 4 | E2 | L1 penalty: Lasso vs the M1 model (α chosen inside the training seasons, as for ridge, D21); weight decay on R0 as a separate run | M1 model / R0 | a diagnostic now: which features carry the little signal there is |
 
 **M2.1 / M2.2 results (2026-11-18):**
 - **Rule:** milestone 1's funnel per season window; "big-5 selling player" =
@@ -230,6 +235,36 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D23. Data-size verdict: short of information** (2026-12-01, M2.7):
+  - **Setup:** constant mean, M1 model and R0 on random subsets of R0's
+    1,576 training rows (267, 394, 788, 1,182, 1,576), 5 draws each. The
+    validation season and stopping set are fixed; each subset refits its
+    own preprocessing. The reading rule was fixed before the run.
+
+    | Model | 267 rows | 50% | 100% | Fall 50% → 100% (2× spread) | vs constant mean at 100% (paired 95% CI) |
+    |---|---|---|---|---|---|
+    | M1 model | 0.0808 | 0.0775 | 0.0763 | 0.0012 (0.0038) | −0.0005 (−0.0040 to +0.0028) |
+    | R0 | 0.0778 | 0.0785 | 0.0767 | 0.0018 (0.0046) | −0.0001 (−0.0040 to +0.0038) |
+    | Constant mean | 0.0774 | 0.0771 | 0.0768 | | |
+  - **Reading:** flat, and no better than the mean, so **short of
+    information**. Milestone 1's linear regression lost partly to the
+    small sample: at 267 rows it overfits, with training error 0.012
+    below validation. But more rows only bring it up to the mean, not
+    past it.
+  - **Without the level shift,** both models improve with more rows
+    (error variance 0.0727 at full size vs the mean's 0.0746), but by
+    only ~0.001–0.002 per doubling, while the drift costs ~0.004.
+  - **Decisions:**
+    - D13 is not revisited: about 2× the rows would gain about one seed
+      spread.
+    - No bigger network.
+    - Experiment order: E5 (`subs_flag`) → E3 (club features) → E4 (EA
+      FC) → E2 (Lasso, now a diagnostic).
+  - **A slip, corrected:** the first run of the verdict code compared
+    the models with the mean without the noise check, and printed "beats
+    the constant mean" for a gain of 0.0005. The rule we fixed (§4: a
+    gain inside its interval is no gain) needs the paired bootstrap, so
+    the code now uses it. The rule itself didn't change.
 - **D22. R0 and its sanity checks** (2026-12-01, M2.6):
   - **R0:** 2 hidden layers of 32 (ReLU), sigmoid output with its bias at
     logit(training mean), Adam (learning rate 1e-3), batch 64, MSE, at most

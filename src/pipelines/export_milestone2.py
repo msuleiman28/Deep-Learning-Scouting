@@ -13,7 +13,8 @@ Files:
 - transfers.csv: the 2,865 transfers with the label y, the split, the F0 features, the flags, the
   leagues, the club and fit features (M2.9) and the audit dates (``mv_date``, ``fs_last_game_date``,
   the Elo snapshot dates, the last squad game and the latest incumbent valuation) for the leakage
-  checks, and the EA FC ratings (M2.8) with the date of the EA update used.
+  checks, the squad at the transfer date (E7, D30) with its audit columns (incumbents removed, the
+  latest departure used), and the EA FC ratings (M2.8) with the date of the EA update used.
 - funnel.csv: how the transfers were selected, per feature season.
 - feature_windows.csv: the feature registry (every column, its role and its time window).
 - leakage_checks.csv: the full check table, including the checks that need the raw tables.
@@ -31,7 +32,7 @@ from src.data.download_data import download_all, download_eafc
 from src.features.club_features import AUDIT_COLUMNS as CLUB_AUDIT
 from src.features.eafc_roles import AUDIT_COLUMNS as ROLE_AUDIT
 from src.features.registry import (CLUB, CLUB_FEATURES, CONTEXT, EA_FEATURES, EAFC, F0, FLAGS, NOT_FEATURES,
-                                   ROLE_FEATURES, ROLES)
+                                   ROLE_FEATURES, ROLES, SQUAD_AT_T)
 from src.pipelines import build_club_features as bcf
 from src.pipelines import build_eafc_features as bea
 from src.pipelines import build_eafc_roles as ber
@@ -50,6 +51,7 @@ def feature_windows() -> pd.DataFrame:
             + [{"column": c, "role": "flag", "table": f.table, "window": f.window} for c, f in FLAGS.items()]
             + [{"column": c, "role": "context", "table": f.table, "window": f.window} for c, f in CONTEXT.items()]
             + [{"column": c, "role": "club feature", "table": f.table, "window": f.window} for c, f in CLUB_FEATURES.items()]
+            + [{"column": c, "role": "squad at t feature", "table": f.table, "window": f.window} for c, f in SQUAD_AT_T.items()]
             + [{"column": c, "role": "EA feature", "table": f.table, "window": f.window} for c, f in EA_FEATURES.items()]
             + [{"column": c, "role": "role feature", "table": f.table, "window": f.window} for c, f in ROLE_FEATURES.items()]
             + [{"column": c, "role": "not a feature", "table": "", "window": w} for c, w in NOT_FEATURES.items()])
@@ -98,6 +100,7 @@ def main() -> None:
     data = data.sort_values(["feature_season", "transfer_date", "player_id"]).reset_index(drop=True)
 
     columns = (ID_COLUMNS + ["split", "y"] + list(F0) + list(FLAGS) + list(CONTEXT) + list(CLUB_FEATURES)
+               + list(SQUAD_AT_T)
                + list(EA_FEATURES) + list(ROLE_FEATURES) + AUDIT_COLUMNS + CLUB_AUDIT + ["ea_update_date"] + ROLE_AUDIT)
     HANDIN.mkdir(parents=True, exist_ok=True)
     data[columns].to_csv(HANDIN / "transfers.csv", index=False)

@@ -127,8 +127,9 @@ tuning anything on the test set.
 | M2.9 | Club and player–team fit features: Elo for both clubs (D4) + destination squad depth in his position + his market-value rank among the destination's players in his position + his value vs the squad median. `python -m src.pipelines.build_club_features` → `transfer_club_features.csv` (one row per transfer); 16 hand-checked ClubElo links added; checked by `check_leakage` (dates + squad depth recomputed from raw) and live in the notebook | 3 | ✅ coverage: Elo 99.7% / 96.8%, squad 88.8% (2026-12-01, D25) |
 | M2.10 | Experiments E2 – E5 (below), one change each, 5 seeds, `handin/milestone2/run_log.csv` | 3 | ✅ all four done (2026-12-01): **E3 beats the bar** (0.0678 ± 0.0010, D25); E5 kept by decision (D24); E4 and E2 no gain (D26, D27) |
 | M2.11 | Single test-season evaluation of every model; seed std + bootstrap CI; error analysis by position, league, destination strength, label bin, squad features, value rank, over-/underestimation (COVID flag: not possible, 0 for every test transfer) | 4 | ✅ notebook section 8: **E3 test MSE 0.0634 ± 0.0009, beats the bar** (D28, 2026-12-01) |
-| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (5 CSVs, ~850 KB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), sections 7 and 8 done (all experiments, test evaluation, error analysis); worksheet exercises E1 – E9 and the student guide's requirements all covered and mapped in tables at the top (2026-12-01 additions: E1 with 5 training + 5 validation decoded examples, E3 training log, learning-rate check 5.7, smallest meaningful difference, combined run table 7.5 with train MSE and the M1 model as the guide's R0, error analysis on validation and test side by side, Colab note); notebook runs top to bottom in ~80 s (2026-12-01); the report to come |
+| M2.12 | `handin/milestone2/` notebook + export script + ~3-page report (final-submission plan, who did what). Built as we go: each task adds its section when it's done. `python -m src.pipelines.export_milestone2` runs the leakage checks, refuses to export if any fails, and writes `handin/milestone2/data/` (8 CSVs, ~2.7 MB, git-ignored); the notebook imports nothing from `src/` (D15) | 5 | 🟡 sections 1–6 done (data, split, leakage checks run live, baselines, R0 + sanity checks, data-size verdict), sections 7 and 8 done (all experiments, test evaluation, error analysis); worksheet exercises E1 – E9 and the student guide's requirements all covered and mapped in tables at the top (2026-12-01 additions: E1 with 5 training + 5 validation decoded examples, E3 training log, learning-rate check 5.7, smallest meaningful difference, combined run table 7.5 with train MSE and the M1 model as the guide's R0, error analysis on validation and test side by side, Colab note); 2026-12-02: E7 added as section 7.6, run table renumbered 7.7 (with `L-squad`); then polished for the professor (D31): experiments renamed, write-up notes turned into final "What this shows" cells, summary tables instead of full ones, no references to this plan or to decision numbers; notebook runs top to bottom in ~100 s; the report to come |
 | M2.13 | **Second clustering: player roles from EA FC** (every season, every squad): profile-shape k-means per EA position (D29), fitted on training seasons; role-level competition features; experiment E6. `python -m src.pipelines.build_eafc_roles --k-table`; checked by `check_leakage` (32 checks) and live in the notebook (section 7.5) | 1, 3 | ✅ roles stable and nameable (DF 5, MF 6, FW 4 + GK); **E6 no gain over E3**, validation only (2026-12-01) |
+| M2.14 | **The squad at the transfer date** (experiment E7, D30): E3's three squad features recomputed without the incumbents who had left the destination before the transfer (`*_at_t` columns in `transfer_club_features.csv`, built by `build_club_features`; E3's columns unchanged). Checked by `check_leakage` (37 checks: +5, each shown to catch a deliberate error) and live in the notebook (sections 3.1 and 7.6) | 1, 3 | ✅ 12,382 incumbents removed in 2,385 transfers; **E7 no gain over E3**, validation only (2026-12-02) |
 
 **Reading the data-size verdict (M2.7):**
 - **Validation MSE still falling at 100%, with a large train–validation
@@ -156,6 +157,7 @@ the verdict; each log row names its reference run):
 | 3 | E4 ✅ | + EA FC features (M2.8), with a "source available" flag | E3 (D25) | new information: richer player description |
 | 4 | E2 ✅ | E2a: Lasso vs linear regression on **all** features (α chosen inside the training seasons, as for ridge, D21); E2b: weight decay (AdamW) on **E3**, chosen on the stopping set. Run on the rich feature sets instead of M1 model / R0 (team decision, D27) | linear regression, all features / E3 | a diagnostic now: which features carry the little signal there is |
 | 5 | E6 ✅ | + role-level competition (EA roles, D29); validation only, added after the test look | E3 | finer competition: does the role matter more than the broad position? |
+| 6 | E7 ✅ | squad at the transfer date: E3's three squad features **replaced** by versions without the incumbents who had already left (D30); validation only | E3 | the fit features carry E3's signal, and 17% of the incumbents they count had left |
 
 **M2.1 / M2.2 results (2026-11-18):**
 - **Rule:** milestone 1's funnel per season window; "big-5 selling player" =
@@ -246,6 +248,74 @@ project's value has to come from **player–team fit** and from **more data**.
   definition, or use the manager in the first game after the transfer?
 ### Made
 
+- **D31. Experiment names in the hand-in, and notebook polish** (2026-12-02, team decision):
+  - **Why:** the course worksheet already uses E1 – E9 for its exercises, so our E1 – E7 were
+    confusing. The notebook also referred to this plan and to decision numbers the professor can't
+    see.
+  - **New names** (notebook, run table, report; this plan keeps the old names in its history):
+
+    | Old | New run | Change |
+    |---|---|---|
+    | E1 | `size-267` … `size-1576` | data-size curve |
+    | E5 (= R1) | `N-flag` | + `subs_flag` |
+    | E3 | `N-club` | + club and fit features (best) |
+    | E4 | `N-EA` | + EA FC ratings |
+    | E2a / E2b | `L-lasso` / `N-wd` | Lasso / weight decay |
+    | E6 | `N-roles` | + role-level competition |
+    | E7 | `N-squad` | squad at the transfer date |
+
+    Linear twins keep their names (`L-flag`, `L-club`, `L-EA`, `L-roles`, `L-squad`).
+  - **Polish:** the 15 "notes for the write-up" cells became final "What this shows" cells, using
+    only numbers shown in outputs (new outputs added for this: agreement with milestone 1's roles,
+    mean y with nobody in his role, the Lasso weights, players' age in the worst mistakes); the
+    preprocessing pipeline is defined once; the feature list and the check report are shown as
+    summaries; the run log is shown once (7.7); dropped: the error breakdowns by destination
+    strength and by value rank, and E7's breakdown by players removed. Every validation and test
+    number checked identical before and after. Output strings in `registry.py` and
+    `check_leakage.py` no longer carry decision numbers (the code comments still do).
+- **D30. The squad at the transfer date, and E7** (2026-12-02):
+  - **Why:** E3's squad features count season S's squad, so players who
+    had already left the destination still counted as competition. The
+    fit features carry E3's signal, so cleaning them was the most
+    promising change left.
+  - **Rule** (`src/features/club_features.py`, `departures`): an
+    incumbent is removed when his latest Transfermarkt move to or from
+    the destination, dated **strictly before t**, is a move away from it,
+    dated after his last league game for it in season S.
+    - A player who left and came back before t stays. A fixed 300-day
+      window would have removed 2,392 such players, mostly loanees
+      returning on 30 June.
+    - Loan returns from the destination count as departures.
+    - Departures dated on or after t are kept: not known at t.
+    - Arrivals are not added (team decision: departures only).
+  - **Columns:** `dest_pos_fte_at_t`, `dest_pos_mv_rank_at_t`,
+    `mv_vs_dest_squad_at_t`; audit columns `dest_n_departed`,
+    `dest_last_departure_date` (always < t) and `dest_n_moved_elsewhere`
+    (kept although recorded moving between two other clubs: 456
+    incumbents in 368 transfers, departures Transfermarkt probably
+    missed). E3's columns are unchanged (checked byte for byte).
+  - **Removed:** 12,382 of 71,232 incumbents (17.4%), in 2,385 of 2,865
+    transfers; median 4 per transfer (summer 4, winter 7). Depth in his
+    position falls from 3.15 to 2.66 full-time players on average.
+  - **Checks:** 5 new in `check_leakage` (37 pass): departure dated
+    before t; date recorded exactly when someone was removed; depth
+    never rises; `dest_pos_fte_at_t` and `dest_n_departed` recomputed
+    from raw on 100 transfers by an independent per-row rule. Mutation
+    tests: same-day departures leaking in, returns ignored, audit date
+    on t, count wiped, depth raised: each is caught by at least one check.
+  - **E7 = E3 with the three squad columns replaced by the `_at_t`
+    versions (team decision: replace, not add):** 0.0684 ± 0.0010 vs
+    0.0678 ± 0.0010, difference +0.0006 (−0.0004 to +0.0016): **no
+    gain**. The linear model agrees (0.0668 vs 0.0666; +0.0003, −0.0007
+    to +0.0012). Correlations with y barely move (value rank 0.276 →
+    0.284, value vs squad 0.278 → 0.268).
+  - **Reading:** the departures are real and measured, but correcting
+    them doesn't help. A possible reason (not tested): clubs replace the
+    players they lose, so the squad without arrivals isn't closer to the
+    real competition than season S's squad. The largest squad-related
+    errors are the transfers with no squad features at all (promoted
+    clubs), which E7 can't change.
+  - **Test:** validation only, like E6. E3 stays the best model.
 - **D29. Second clustering: player roles from EA FC, and E6** (2026-12-01):
   - **Why:** the fit features carry E3's signal but compare a player only
     within 4 broad positions. Roles from EA exist for every season and
@@ -391,7 +461,8 @@ project's value has to come from **player–team fit** and from **more data**.
       (≥ 450 minutes) in his position
     - `mv_vs_dest_squad`: his log value minus the regulars' median
     - **Limitations:** positions are the 2026 snapshot, and season S's
-      squad stands in for the squad at the transfer date.
+      squad stands in for the squad at the transfer date (tested in E7,
+      D30: removing the players who had left gives no gain).
   - **ClubElo links:** re-matched for all 292 clubs. 16 hand-checked
     overrides added (e.g. Eintracht Frankfurt and Villarreal, rejected
     only because of a close runner-up). Gaziantep FK is left unlinked:
@@ -1187,6 +1258,9 @@ more than the spread of the validation scores. The milestone 1 version
   possession**, not only the player (D14): e.g. Kanté shares a role with
   Busquets. Midfielder roles are the least stable (ARI 0.79). Possession-
   adjusted stats are a possible improvement.
+- The squad features use season S's squad. Removing the players who had
+  left before the transfer gave no gain (D30), and new arrivals are never
+  counted as competition.
 - Injuries are not modelled, and manager changes after the transfer (56% of
   destination clubs within the label window) can't be predicted.
 - Transfermarkt coverage is limited to tracked leagues; transfers to uncovered

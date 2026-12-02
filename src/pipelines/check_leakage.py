@@ -61,7 +61,8 @@ def load() -> dict:
         "split": pd.read_csv(OUT / "split_multiseason.csv", parse_dates=["transfer_date"]),
         "ps": pd.read_csv(OUT / PLAYER_SEASON),
         "club": pd.read_csv(OUT / CLUB, parse_dates=["transfer_date", "to_elo_date", "from_elo_date",
-                                                      "dest_last_game_date", "dest_mv_last_date"]),
+                                                      "dest_last_game_date", "dest_mv_last_date",
+                                                      "dest_last_departure_date"]),
         "funnel": pd.read_csv(OUT / "transfer_funnel_multiseason.csv"),
         "ea": pd.read_csv(OUT / EAFC, parse_dates=["ea_update_date"]),
         "ea_link": pd.read_csv(ROOT / "data/interim/eafc_tm_link.csv"),
@@ -84,11 +85,11 @@ def check_split(r: Report, t: pd.DataFrame, split: pd.DataFrame) -> None:
     a = t[KEY + ["feature_season"]].sort_values(KEY).reset_index(drop=True)
     b = split[KEY + ["feature_season"]].sort_values(KEY).reset_index(drop=True)
     r.add(g, "split file has exactly the transfer rows", a.equals(b), f"{len(a):,} transfers, {len(b):,} split rows")
-    r.add(g, "split is a function of the feature season only (D10)",
+    r.add(g, "split is a function of the feature season only",
           bool((split.split == split.feature_season.map(SPLIT_BY_SEASON)).all()))
     r.add(g, "no transfer in two splits", not split.duplicated(KEY).any())
     counts = split.split.value_counts().to_dict()
-    r.add(g, "split sizes unchanged since M2.2", counts == EXPECTED_SPLIT,
+    r.add(g, "split sizes unchanged since the split was saved", counts == EXPECTED_SPLIT,
           " / ".join(f"{k} {counts.get(k, 0):,}" for k in EXPECTED_SPLIT))
     s = split.groupby("player_id").split.agg(set)
     r.add(g, "players in both train and test (different seasons)", "INFO",
@@ -113,7 +114,7 @@ def check_season_features(r: Report, t: pd.DataFrame, ps: pd.DataFrame, la: pd.D
     after_t = a[a.game_date >= a.transfer_date]
     window_start = pd.to_datetime((a.feature_season + 1).astype(str) + "-05-15")
     late = a[(a.game_date >= window_start) & (a.game_date < a.transfer_date)]
-    r.add(g, "feature-season games on/after the transfer date (excluded by D20)", "INFO",
+    r.add(g, "feature-season games on/after the transfer date (excluded)", "INFO",
           f"{after_t[key].drop_duplicates().shape[0]} transfers, {after_t.minutes_played.sum():,.0f} minutes")
     r.add(g, "feature-season games after 15 May but before the transfer (allowed)", "INFO",
           f"{late[key].drop_duplicates().shape[0]:,} transfers, {late.minutes_played.sum():,.0f} minutes")
@@ -135,7 +136,7 @@ def check_market_value(r: Report, t: pd.DataFrame, vals: pd.DataFrame) -> None:
     g = "market value"
     has = t.mv_date.notna()
     lag = (t.transfer_date - t.mv_date).dt.days
-    r.add(g, f"valuation dated >= {MV_LAG_DAYS} days before the transfer (D19)", bool((lag[has] >= MV_LAG_DAYS).all()),
+    r.add(g, f"valuation dated >= {MV_LAG_DAYS} days before the transfer", bool((lag[has] >= MV_LAG_DAYS).all()),
           f"min gap {lag.min():.0f} days, median {lag.median():.0f}")
     # Independent recomputation: latest valuation on or before t - lag, per transfer.
     v = vals.dropna(subset=["date", "market_value_in_eur"])
@@ -217,6 +218,61 @@ def check_club_features(r: Report, t: pd.DataFrame, club: pd.DataFrame, la: pd.D
           ", ".join(f"{k} {v}" for k, v in cov.items()))
 
 
+def departed_raw(moves: pd.DataFrame, pid: int, dest: float, last_game, t) -> bool:
+    """The squad-at-t rule, written independently: his latest move to/from the destination in (last game, t) leaves it."""
+    m = moves[(moves.player_id == pid) & (moves.transfer_date > last_game) & (moves.transfer_date < t)
+              & (moves.from_club_id != moves.to_club_id) & ((moves.from_club_id == dest) | (moves.to_club_id == dest))]
+    if m.empty:
+        return False
+    last = m[m.transfer_date == m.transfer_date.max()]
+    return not (last.to_club_id == dest).any()   # an arrival on the latest date means he is back
+
+
+def check_squad_at_t(r: Report, t: pd.DataFrame, club: pd.DataFrame, la: pd.DataFrame, tm: dict) -> None:
+    g = "squad at t"
+    m = t[KEY + ["feature_season", "position"]].merge(club, on=KEY, how="left")
+    has = m.dest_last_departure_date.notna()
+    ok = ~has | (m.dest_last_departure_date < m.transfer_date)
+    r.add(g, "every departure used is dated strictly before the transfer", bool(ok.all()),
+          f"{(~ok).sum()} violations; min gap {(m.transfer_date - m.dest_last_departure_date).dt.days.min():.0f} days")
+    r.add(g, "a departure date is recorded exactly when incumbents were removed",
+          bool((has == (m.dest_n_departed.fillna(0) > 0)).all()))
+    both = m.dest_pos_fte.notna()
+    r.add(g, "removing incumbents never raises the depth: dest_pos_fte_at_t <= dest_pos_fte",
+          bool((m.dest_pos_fte_at_t[both] <= m.dest_pos_fte[both] + 1e-12).all() and m.dest_pos_fte_at_t[~both].isna().all()))
+    # Independent recomputation of the removal and of dest_pos_fte_at_t on a sample, from the raw tables.
+    pos = tm["players"].set_index("player_id")["position"]
+    games = tm["games"][tm["games"].competition_type == "domestic_league"]
+    moves = tm["transfers"]
+    s = m.sample(min(WINDOW_SAMPLE, len(m)), random_state=SEED + 1)
+    want_fte, want_n = [], []
+    for row in s.itertuples():
+        gw = games[((games.home_club_id == row.to_club_id) | (games.away_club_id == row.to_club_id))
+                   & (games.season == row.feature_season) & (games.date < row.transfer_date)]
+        if len(gw) == 0:
+            want_fte.append(np.nan)
+            want_n.append(np.nan)
+            continue
+        a = la[la.game_id.isin(set(gw.game_id)) & (la.player_club_id == row.to_club_id)
+               & (la.player_id != row.player_id) & (la.minutes_played > 0)]
+        inc = a.groupby("player_id").agg(minutes=("minutes_played", "sum"), last_game=("game_date", "max"))
+        gone = pd.Series([departed_raw(moves, p, row.to_club_id, lg, row.transfer_date)
+                          for p, lg in zip(inc.index, inc.last_game)], index=inc.index, dtype=bool)
+        kept = inc[~gone]
+        same = kept.index.map(pos).fillna("Unknown") == row.position
+        want_fte.append(kept.minutes[same].sum() / (90 * len(gw)))
+        want_n.append(gone.sum())
+    for name, got, want in [("dest_pos_fte_at_t", s.dest_pos_fte_at_t, want_fte), ("dest_n_departed", s.dest_n_departed, want_n)]:
+        got, want = np.asarray(got, float), np.asarray(want, float)
+        ok = np.isclose(got, want) | (np.isnan(got) & np.isnan(want))
+        r.add(g, f"{name} recomputed from raw on {len(s)} random transfers", bool(ok.all()), f"{(~ok).sum()} mismatches")
+    n = m.dest_n_departed
+    r.add(g, "incumbents removed (left the destination before t)", "INFO",
+          f"{n.sum():,.0f} in {(n > 0).sum():,} transfers; median {n.median():.0f} per transfer")
+    r.add(g, "departures Transfermarkt may miss (recorded move between two other clubs; kept)", "INFO",
+          f"{m.dest_n_moved_elsewhere.sum():,.0f} incumbents in {(m.dest_n_moved_elsewhere > 0).sum():,} transfers")
+
+
 def check_eafc(r: Report, t: pd.DataFrame, ea: pd.DataFrame, link: pd.DataFrame) -> None:
     g = "EA FC"
     r.add(g, "EA link: each Transfermarkt and each EA id used at most once",
@@ -227,7 +283,7 @@ def check_eafc(r: Report, t: pd.DataFrame, ea: pd.DataFrame, link: pd.DataFrame)
           len(m) == len(t) and bool(m._merge.eq("both").all()) and not ea.duplicated(PS_KEY).any())
     cutoff = pd.to_datetime((m.feature_season + 1).astype(str) + "-05-15")
     ok = m.ea_update_date.isna() | (m.ea_update_date <= cutoff)
-    r.add(g, "EA update dated on or before 15 May before the window (Plan.md section 4)", bool(ok.all()),
+    r.add(g, "EA update dated on or before 15 May before the window", bool(ok.all()),
           f"{(~ok).sum()} violations; min gap to the transfer {(m.transfer_date - m.ea_update_date).dt.days.min():.0f} days")
     r.add(g, "ea_available = 1 exactly when an EA update is used",
           bool((m.ea_available == m.ea_update_date.notna().astype(int)).all()))
@@ -235,7 +291,7 @@ def check_eafc(r: Report, t: pd.DataFrame, ea: pd.DataFrame, link: pd.DataFrame)
 
 
 def check_roles(r: Report, t: pd.DataFrame, roles: pd.DataFrame) -> None:
-    g = "roles (E6)"
+    g = "roles"
     m = t[KEY + ["feature_season"]].merge(roles, on=KEY, how="left", indicator=True)
     r.add(g, "every transfer has exactly one role-feature row",
           len(m) == len(t) and bool(m._merge.eq("both").all()) and not roles.duplicated(KEY).any())
@@ -273,12 +329,12 @@ def report_selection(r: Report, funnel: pd.DataFrame) -> None:
         i = next(k for k, s in enumerate(steps) if word in s)
         return f"removes {f.iloc[i - 1] - f.iloc[i]:,} transfers"
 
-    r.add(g, "pass-through rule looks 60 days past the transfer (D16); a selection rule, never a feature", "INFO",
+    r.add(g, "pass-through rule looks 60 days past the transfer; a selection rule, never a feature", "INFO",
           removed("pass-through"))
-    r.add(g, "destination >= 10 league games in the label window (D2); a selection rule", "INFO",
+    r.add(g, "destination >= 10 league games in the label window; a selection rule", "INFO",
           removed("destination club covered"))
     r.add(g, "position is from the 2026 snapshot, not the transfer date", "WARN",
-          "known limitation (Plan.md section 9); no per-game positions in our tables")
+          "known limitation; no per-game positions in our tables")
 
 
 def leakage_demo(t: pd.DataFrame, ps: pd.DataFrame, split: pd.DataFrame, vals: pd.DataFrame) -> pd.DataFrame:
@@ -323,6 +379,7 @@ def main(demo: bool = True) -> int:
     check_market_value(r, t, tm["player_valuations"])
     check_windows(r, t, la, tm)
     check_club_features(r, t, d["club"], la, tm)
+    check_squad_at_t(r, t, d["club"], la, tm)
     check_eafc(r, t, d["ea"], d["ea_link"])
     check_roles(r, t, d["roles"])
     check_registry(r, t, ps, d["club"], d["ea"], d["roles"])

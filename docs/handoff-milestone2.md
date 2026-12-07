@@ -50,7 +50,7 @@ python -m src.pipelines.build_eafc_features                # EA FC features (E4)
 python -m src.pipelines.build_eafc_roles --k-table         # role clustering (E6)
 python -m src.pipelines.check_leakage                      # 32 checks, must say "0 failed"
 python -m src.pipelines.export_milestone2                  # runs the checks again, writes handin/milestone2/data/
-cd handin/milestone2 && ../../.venv/bin/jupyter nbconvert --to notebook --execute --inplace milestone2.ipynb
+cd handin/milestone2 && ../../.venv/bin/jupyter nbconvert --to notebook --execute --inplace arab_favela_milestone2.ipynb
 ```
 
 The notebook runs top to bottom in ~1.5 minutes. It imports nothing from `src/` and reads only the
@@ -72,7 +72,7 @@ small CSVs in `handin/milestone2/data/` (milestone 1's hand-in pattern, decision
   **mutation test** (feed a deliberately wrong input, confirm the check fails). Existing checks are
   examples to copy.
 - **Edit the notebook with small nbformat scripts, never by regenerating it.** Before editing, run
-  `git diff --quiet handin/milestone2/milestone2.ipynb` to make sure nobody changed it. Insert or
+  `git diff --quiet handin/milestone2/arab_favela_milestone2.ipynb` to make sure nobody changed it. Insert or
   modify cells by searching for their content, execute the whole notebook, check there are no
   errors, then **read the outputs before writing any interpretation**.
 - **"Notes for the write-up" cells** end each section: facts and numbers for the team to rewrite
@@ -85,7 +85,7 @@ small CSVs in `handin/milestone2/data/` (milestone 1's hand-in pattern, decision
 
 ## 5. Where things stand
 
-**Notebook `handin/milestone2/milestone2.ipynb`** (tables at the top map the course worksheet's
+**Notebook `handin/milestone2/arab_favela_milestone2.ipynb`** (tables at the top map the course worksheet's
 exercises E1 – E9 and the guide's six sections to it):
 
 | Section | Content |

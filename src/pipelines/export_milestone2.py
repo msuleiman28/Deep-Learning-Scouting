@@ -6,7 +6,7 @@ Run from the repository root:
 
 Builds the multi-season tables if they are missing, runs the leakage checks
 (``src/pipelines/check_leakage.py``) and **refuses to export if any check fails**. Then writes
-handin/milestone2/data/ (git-ignored). Zip handin/milestone2/ (notebook + data) to send it; the
+handin/milestone2/data/ (git-ignored). `python -m src.pipelines.package_milestone2` zips the hand-in; the
 notebook imports nothing from src/ and downloads nothing.
 
 Files:

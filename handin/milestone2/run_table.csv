@@ -4,7 +4,6 @@ L-flag,linear,M1 model,+ subs_flag,-,0.0721,0.0735,-
 L-club,linear,L-flag,+ club and fit features,-,0.0636,0.0666,-
 L-EA,linear,L-club,+ EA FC ratings,-,0.0611,0.0667,-
 L-roles,linear,L-club,+ role-level competition (EA roles),-,0.0635,0.0666,-
-L-squad,linear,L-club,squad at the transfer date (N-squad's change),-,0.0637,0.0668,-
 L-lasso,linear,L-EA,"Lasso (alpha 0.01, chosen inside the training seasons)",-,0.0647,0.0678,-
 R0,network,M1 model,"network (2 x 32, ReLU, sigmoid) instead of linear regression",20.8,0.06859,0.0767 ± 0.0007,42 43 44 45 46
 C-shuffle,network,R0,control: training labels shuffled,2.4,0.07677,0.0775 ± 0.0004,42 43 44 45 46
@@ -16,6 +15,4 @@ size-1576,network,R0,training rows: random 1576 of 1576 (draw d uses seed 42 + d
 N-flag,network,R0,+ subs_flag,22.2,0.06695,0.0747 ± 0.0014,42 43 44 45 46
 N-club,network,N-flag,+ club and fit features,10.4,0.05993,0.0678 ± 0.0010,42 43 44 45 46
 N-EA,network,N-club,+ EA FC ratings,5.6,0.05999,0.0678 ± 0.0006,42 43 44 45 46
-N-wd,network,N-club,"weight decay 0.1 (AdamW), chosen on the stopping set",10.4,0.06006,0.0677 ± 0.0010,42 43 44 45 46
 N-roles,network,N-club,+ role-level competition (EA roles),8.8,0.06054,0.0678 ± 0.0006,42 43 44 45 46
-N-squad,network,N-club,squad at the transfer date: the squad features without the players who had left,8.0,0.06107,0.0684 ± 0.0010,42 43 44 45 46

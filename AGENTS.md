@@ -19,9 +19,13 @@ the work begins.
 
 ## Purpose
 
-Build a football player–team fit scouting model for Arab Favella. The model
-should rank transfer candidates using tactical fit and predict normalized
-playing-time share during the first 12 months after a transfer.
+Build a football player–team fit model for Arab Favella. For a given player
+and club, the model predicts the player's normalized playing-time share during
+the first 12 months **if the transfer happens**, using how he fits the club's
+squad. It answers "if we sign him, how much will he play?", and can order a
+club's possible signings by expected minutes. It is **not** a recommender of
+the best players to sign: it knows nothing about price, availability or how
+well a player would play (decision D35 in [Plan.md](Plan.md)).
 
 ## Working principles
 
@@ -44,20 +48,20 @@ Tasks have no fixed owners: anyone can work on any task in
 
 ## Current scope
 
-See [Plan.md](Plan.md). Milestone 1 (the join, the label, the baselines and
-player-role clustering on Wyscout 2017/18) is handed in.
+See [Plan.md](Plan.md). Milestones 1 and 2 are handed in.
 
-- **Milestone 2 (current):** the multi-season dataset (2,865 transfers,
-  big-5 selling clubs, time-based split), leakage checks, baselines, a
-  verified PyTorch MLP, and single-change experiments. The tasks M2.1 – M2.12
-  and the rubric are in Plan.md.
-- **First experiment (decision D17, from the professor):** the data-size
-  verdict. Train on growing subsets of the training data to find out whether
-  we are short of data or short of a model, before Lasso or new features.
-- **Player features:** Transfermarkt first, then EA FC (D11). Understat
-  (D8) only if it improves validation.
-- **Later milestones:** team-style features and clustering, team weakness,
-  the player–team fit model, ranking, and the final evaluation.
+- **Final submission (current):** finishing touches only (course guide §8.1:
+  no new architectures, datasets or tasks). The code part is done: the final
+  notebook `handin/final/arab_favela_final.ipynb`, the final model's
+  checkpoint, and the one final test evaluation (tasks F1 – F9 and decisions
+  D32 – D35 in Plan.md). Left: the A3 poster and 8 slides
+  (`docs/handoff-slides-poster.md`) and the milestone 2 feedback when it
+  arrives.
+- **The final model** is `N-club-avg`: the network with the club and fit
+  features, its 5 seeds' predictions averaged (D32). It ties its linear twin
+  `L-club`; the gain comes from the features, not the network.
+- **The test season has been used for its one final evaluation** (D33). No
+  further test evaluations.
 
 Rules:
 - Test data is used only for the final evaluation; all choices are made on

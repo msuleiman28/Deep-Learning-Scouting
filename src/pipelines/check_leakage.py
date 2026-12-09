@@ -35,6 +35,7 @@ RAW, OUT = ROOT / "data/raw", ROOT / "data/processed"
 EXPECTED_SPLIT = {"train": 1854, "val": 486, "test": 525}   # M2.2, committed 2026-12-01
 WINDOW_SAMPLE, SEED = 100, 42
 PS_KEY = ["player_id", "feature_season"]
+SCOUTING = "scouting_example.csv"   # F5, D34
 
 
 class Report:
@@ -70,6 +71,12 @@ def load() -> dict:
                                                         "dest_role_mv_last_date"]),
         "tm": load_tables(RAW / "transfermarkt"),
     }
+
+
+def load_scouting(path: Path | None = None) -> pd.DataFrame:
+    return pd.read_csv(path or OUT / SCOUTING, parse_dates=["transfer_date", "mv_date", "fs_last_game_date", "to_elo_date",
+                                                         "from_elo_date", "dest_last_game_date", "dest_mv_last_date",
+                                                         "role_ea_update"])
 
 
 def league_apps(tm: dict) -> pd.DataFrame:
@@ -305,6 +312,41 @@ def check_roles(r: Report, t: pd.DataFrame, roles: pd.DataFrame) -> None:
     r.add(g, "coverage", "INFO", ", ".join(f"{c} {roles[c].notna().mean():.0%}" for c in ["role", "dest_role_fte", "dest_role_mv_rank"]))
 
 
+def check_scouting(r: Report, s: pd.DataFrame, la: pd.DataFrame, tm: dict) -> None:
+    """The scouting example's pseudo-transfers (F5, D34): the same time windows as the transfers'."""
+    from src.pipelines.build_scouting_example import INPUTS, SEASON, T
+    g = "scouting example"
+    day = pd.Timedelta(days=1)
+    r.add(g, "one row per candidate, one destination, t = the window's start, feature season S",
+          not s.player_id.duplicated().any() and s.to_club_id.nunique() == 1
+          and bool((s.transfer_date == T).all()) and bool((s.feature_season == SEASON).all()), f"{len(s)} candidates")
+    r.add(g, "no candidate is already at the destination", bool((s.from_club_id != s.to_club_id).all()))
+    r.add(g, "every input is a registered feature; the actual_* outcome columns are not",
+          set(INPUTS) <= set(ALL_FEATURES) and not {c for c in s.columns if c.startswith("actual_")} & set(ALL_FEATURES))
+    dates = {
+        "last game in the season features before t": s.fs_last_game_date < s.transfer_date,
+        f"valuation on or before t - {MV_LAG_DAYS} days": s.mv_date <= s.transfer_date - MV_LAG_DAYS * day,
+        "ClubElo snapshots on or before t - 1 day": (s.to_elo_date <= s.transfer_date - day)
+                                                    & (s.from_elo_date.isna() | (s.from_elo_date <= s.transfer_date - day)),
+        "last destination game in the squad features before t": s.dest_last_game_date < s.transfer_date,
+        f"incumbents' valuations on or before t - {MV_LAG_DAYS} days": s.dest_mv_last_date <= s.transfer_date - MV_LAG_DAYS * day,
+        "EA role from an update on or before 15 May": s.role_ea_update <= pd.Timestamp(f"{SEASON + 1}-05-15"),
+    }
+    for name, ok in dates.items():
+        r.add(g, name, bool(ok.all()), f"{(~ok).sum()} violations")
+    # Independent recomputations from the raw tables
+    a = la[(la.minutes_played > 0) & (la.season == SEASON) & (la.game_date < T) & la.player_id.isin(set(s.player_id))]
+    mins = a.groupby("player_id").minutes_played.sum().reindex(s.player_id).fillna(0).to_numpy()
+    r.add(g, "fs_league_minutes = raw league minutes of S before t", bool(np.allclose(s.fs_league_minutes, mins)),
+          f"max abs diff {np.abs(s.fs_league_minutes.to_numpy() - mins).max():.0f}")
+    games = tm["games"][tm["games"].competition_type == "domestic_league"]
+    la_s = la[la.player_id.isin(set(s.player_id))]
+    prev = np.array([share(la_s, games, p, c, T - pd.Timedelta(days=365), T) for p, c in zip(s.player_id, s.from_club_id)])
+    ok = np.isclose(s.prev_share_tm, prev) | (s.prev_share_tm.isna() & np.isnan(prev))
+    r.add(g, "prev_share_tm recomputed from raw: [t - 365 days, t) at his current club", bool(ok.all()),
+          f"{(~ok).sum()} mismatches")
+
+
 def check_registry(r: Report, t: pd.DataFrame, ps: pd.DataFrame, club: pd.DataFrame, ea: pd.DataFrame,
                    roles: pd.DataFrame) -> None:
     g = "registry"
@@ -384,6 +426,8 @@ def main(demo: bool = True) -> int:
     check_roles(r, t, d["roles"])
     check_registry(r, t, ps, d["club"], d["ea"], d["roles"])
     report_selection(r, d["funnel"])
+    if (OUT / SCOUTING).exists():     # built by src/pipelines/build_scouting_example.py (F5)
+        check_scouting(r, load_scouting(), la, tm)
 
     table = r.table()
     with pd.option_context("display.max_colwidth", 90, "display.width", 250):

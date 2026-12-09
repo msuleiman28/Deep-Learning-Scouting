@@ -100,6 +100,23 @@ python -m src.pipelines.export_milestone1   # writes handin/milestone1/data/ (~7
 The notebook reads only those files. It needs numpy, pandas, matplotlib and
 scikit-learn, and none of the project code.
 
+## Final hand-in
+
+`handin/final/` holds `arab_favela_final.ipynb` (milestone 2's notebook plus
+the final model, ranking metric, feature importance, the one final test
+evaluation, a worked scouting example and conclusions) and the final model's
+checkpoint, `checkpoints/n_club_final.pt`. After building the milestone 2
+tables:
+
+```bash
+python -m src.pipelines.export_final    # scouting example + leakage checks, writes handin/final/data/
+# run the notebook top to bottom from handin/final/ (~1.5 min; loads the checkpoint if present)
+python -m src.pipelines.package_final   # zips notebook, checkpoint, run logs and data/ to handin/final.zip
+```
+
+Like the milestone hand-ins, the notebook reads only `data/` and imports none
+of the project code.
+
 ## Building feature tables
 
 From the repository root, after downloading the data:

@@ -118,4 +118,8 @@ NOT_FEATURES = {
     "dest_role_last_game": "audit column: last destination game counted in the role features",
     "dest_role_mv_last_date": "audit column: latest valuation of the destination's players in his role",
     "split": "train / val / test assignment",
+    "actual_move_date": "scouting example (F5): the candidate's real move after t; shown after the ranking only",
+    "actual_to_club_id": "scouting example (F5): where he really went",
+    "actual_to_club_name": "scouting example (F5): where he really went",
+    "actual_y": "scouting example (F5): his real label, if the move is one of our validation transfers",
 }

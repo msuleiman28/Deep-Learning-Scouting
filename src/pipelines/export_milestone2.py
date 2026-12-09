@@ -25,6 +25,8 @@ Files:
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 
@@ -68,7 +70,8 @@ def market_value_after(data: pd.DataFrame, days: int = 365) -> pd.DataFrame:
     return data[btm.KEY].assign(log_mv_1y_after=np.log1p(mv.market_value_in_eur))
 
 
-def main() -> None:
+def main(handin: Path = HANDIN) -> None:
+    """Export to ``handin`` (default handin/milestone2/data; the final submission reuses it, F7)."""
     download_all(quiet=True)
     download_eafc(quiet=True)   # needs a Kaggle token, see src/data/download_data.py
     if not (btm.OUT / "transfers_multiseason.csv").exists():
@@ -102,17 +105,17 @@ def main() -> None:
     columns = (ID_COLUMNS + ["split", "y"] + list(F0) + list(FLAGS) + list(CONTEXT) + list(CLUB_FEATURES)
                + list(SQUAD_AT_T)
                + list(EA_FEATURES) + list(ROLE_FEATURES) + AUDIT_COLUMNS + CLUB_AUDIT + ["ea_update_date"] + ROLE_AUDIT)
-    HANDIN.mkdir(parents=True, exist_ok=True)
-    data[columns].to_csv(HANDIN / "transfers.csv", index=False)
-    pd.read_csv(btm.OUT / "transfer_funnel_multiseason.csv").to_csv(HANDIN / "funnel.csv", index=False)
-    feature_windows().to_csv(HANDIN / "feature_windows.csv", index=False)
-    pd.read_csv(btm.OUT / "leakage_checks.csv").to_csv(HANDIN / "leakage_checks.csv", index=False)
-    market_value_after(data).to_csv(HANDIN / "market_value_one_year_later.csv", index=False)
+    handin.mkdir(parents=True, exist_ok=True)
+    data[columns].to_csv(handin / "transfers.csv", index=False)
+    pd.read_csv(btm.OUT / "transfer_funnel_multiseason.csv").to_csv(handin / "funnel.csv", index=False)
+    feature_windows().to_csv(handin / "feature_windows.csv", index=False)
+    pd.read_csv(btm.OUT / "leakage_checks.csv").to_csv(handin / "leakage_checks.csv", index=False)
+    market_value_after(data).to_csv(handin / "market_value_one_year_later.csv", index=False)
     for name in ["role_k_selection.csv", "role_profiles.csv", "role_m1_agreement.csv"]:   # D29, small summaries
-        pd.read_csv(btm.OUT / name).to_csv(HANDIN / name, index=False)
+        pd.read_csv(btm.OUT / name).to_csv(handin / name, index=False)
 
-    sizes = {p.name: p.stat().st_size for p in sorted(HANDIN.glob("*.csv"))}
-    print(f"\nWrote {len(sizes)} files to {HANDIN} ({sum(sizes.values()) / 1e3:.0f} KB):")
+    sizes = {p.name: p.stat().st_size for p in sorted(handin.glob("*.csv"))}
+    print(f"\nWrote {len(sizes)} files to {handin} ({sum(sizes.values()) / 1e3:.0f} KB):")
     for name, size in sizes.items():
         print(f"  {name:36s} {size / 1e3:6.0f} KB")
 

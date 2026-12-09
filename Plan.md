@@ -6,7 +6,7 @@ work isn't duplicated. If a task is not in this plan, raise it with the team
 before doing it. When something changes (a task finishes, a decision is made),
 update the **Status** and **Decisions** sections in the same commit.
 
-Last updated: 2026-12-01
+Last updated: 2026-12-09
 
 ## 1. Goal
 
@@ -193,6 +193,25 @@ seed spread, keep it small and report a negative result with its
 explanation, using the data-size verdict. The brief allows full marks on
 criterion 3 for that.
 
+### Final submission: finishing touches (code, A3 poster, 8 slides)
+
+The course guide (§8.1) allows **finishing touches only**: no new architectures, datasets or tasks,
+no large searches. The tasks follow the plan in the milestone 2 report (section 6) and
+`docs/handoff-final.md`. Work branch: `final-submission`. Hand-in folder: `handin/final/` (D15
+pattern: the notebook reads only `handin/final/data/`, built by `python -m src.pipelines.export_final`).
+
+| Task | Status |
+|---|---|
+| F1 Rule for the final model, fixed before any new result (D32) | ✅ `N-club`, seed-averaged |
+| F2 Seed averaging of `N-club` (`N-club-avg`), validation (notebook 4.11) | ✅ 0.0671 vs 0.0678 ± 0.0010 per seed: consistent (−0.0007, CI −0.0008 to −0.0006) but below the seed spread, so no gain by our rule; still tied with `L-club` |
+| F3 Ranking metric: Spearman per transfer window, with bootstrap CI, validation (4.12) | ✅ final 0.33 (summer 0.31, winter 0.41), `L-club` 0.34, player-only 0.17 – 0.18, "as last year" 0.12 |
+| F4 Permutation importance of the final model (4.13), and errors by EA role (6) | ✅ club/fit group 0.0177 vs player group 0.0103; top inputs = Lasso's (`prev_share_tm`, `dest_pos_mv_rank`, `elo_step`, `mv_vs_dest_squad`); no role is a stable weak spot |
+| F5 One worked scouting example: centre-backs for Chelsea, summer 2022 (D34; notebook 7) | ✅ `src/pipelines/build_scouting_example.py`, 11 leakage checks (mutation-tested: 7 deliberate leaks all caught) |
+| F6 Final model retrained with the fixed seeds, checkpoint saved; one test evaluation (D33) | ✅ `handin/final/checkpoints/n_club_final.pt` (loaded if present, else retrained identically); test MSE 0.0628 vs 0.0719 for the bar (−0.0091, CI −0.0141 to −0.0041); Spearman 0.36 |
+| F7 Final notebook `handin/final/arab_favela_final.ipynb`: clean, conclusions, limitations | ✅ 119 cells, ~1.5 min, restart-and-run-all clean; `export_final`, `package_final` |
+| F8 Milestone 2 feedback | ⏳ not arrived |
+| F9 A3 poster and 8 slides | ⏳ waiting for the team's guidelines |
+
 ### Later milestones (in this order) — pending the professor's view on scope
 
 > **Scope check (2026-12-01):** the milestone 2 student guide (§8.1) says the final submission,
@@ -247,6 +266,60 @@ project's value has to come from **player–team fit** and from **more data**.
   different manager before and after the move. Keep the strict pre-transfer
   definition, or use the manager in the first game after the transfer?
 ### Made
+
+- **D35. What the model is for: "if signed, how much would he play?"** (2026-12-09, team decision):
+  - The model predicts, for a given player and club, his playing-time share **if the transfer
+    happens**. It knows nothing about price, availability or how well he would play, so it is
+    **not** a recommender of the best players to sign (the Chelsea example showed it: the top of
+    the ranking were players who weren't for sale).
+  - Ranking possible signings by predicted minutes stays meaningful ("of these, who would play
+    most?"), so Spearman (F3) stays. The notebook, poster and slides use this framing.
+  - Notebook polish at the same time: milestone 2 scaffolding removed (worksheet map, leakage demo,
+    agreement with milestone 1's roles), tables and older "What this shows" cells shortened, imports
+    moved to the setup cell. No result changed.
+- **D34. The scouting example: club, position and window** (2026-12-09, team decision):
+  - **Position: centre-backs**, i.e. Transfermarkt position `Defender` (the model's input) **and** an
+    EA role of `Defensive centre-back`, `Ball-playing centre-back` or `Aerial centre-back` in
+    2021/22. Full-backs are left out. First version: strikers (`Attack` + penalty-box or
+    pace-and-power striker); none of those 189 candidates joined Chelsea, so nothing could be
+    checked. The team switched to centre-backs **because Chelsea signed two in that window**
+    (Koulibaly and Fofana, both validation transfers), so the example has an observed outcome: where
+    the real signings rank, and their predicted vs actual share. Chosen before any centre-back was
+    scored. Caveat for the text: a high rank for a real signing is weak evidence, because clubs sign
+    valuable players and value rank drives the model.
+  - **Club: Chelsea (Transfermarkt 631), chosen by the team.** First plan: a club drawn at random
+    (seed 42) among the 84 clubs in a big-5 league in both 2021/22 and 2022/23, to avoid
+    cherry-picking. The draw gave Borussia Mönchengladbach, and its top 10 were all stars worth more
+    than every Gladbach attacker (Lewandowski, Kane, Haaland, ...): the model predicts minutes *if
+    signed* and never sees the price (transfer fee not used), so the shortlist was unrealistic for
+    that club. The team then chose Chelsea, a club that could afford the whole candidate pool, so the
+    "if signed" question is realistic. The notebook says so openly. The model and the candidates'
+    features were not changed.
+  - **Window:** the summer 2022 window of the validation season, transfer date t = 2022-07-01, so
+    the model trained on the training seasons only scores it. Never the test season.
+  - **Candidates:** every player-season with ≥ 450 big-5 league minutes in 2021/22 (the funnel's
+    rule) who fits the position, is not already at the club, and has a market value. Features
+    computed with the same code and time windows as the transfers' (pseudo-transfers), checked by
+    `check_leakage.py`. Shown: the top 10 by predicted playing time, each with its fit features; what
+    actually happened is shown afterwards, never used.
+  - It is an **illustration of how the model is used**, not a new result.
+- **D33. The one test evaluation of the final submission** (2026-12-09, written before running it):
+  - The test season was used once in milestone 2. The guide allows one evaluation "for the final
+    models only", so **one cell** evaluates on test, after every choice of F1 – F5 has been made on
+    validation.
+  - **What it reports:** `N-club-avg` (the final model; its test MSE is the only genuinely new test
+    number), next to the milestone 2 rows (constant mean, recent-seasons mean, M1 model, R0,
+    `N-club` per seed, `L-club`) recomputed from the same, unchanged models. Plus, for the same
+    models, Spearman per transfer window, and the final model's errors by EA role.
+  - Nothing is changed, chosen or re-run after it. `N-roles` and the runs not shown stay
+    validation-only.
+- **D32. The final model: `N-club`, seed-averaged** (2026-12-09, team decision, fixed before F2 – F5):
+  - `N-club` and its linear twin `L-club` are tied within noise (validation 0.0678 ± 0.0010 vs
+    0.0666; test 0.0634 vs 0.0642).
+  - **Rule:** this is a deep-learning course and the project's model is the network, so the final
+    model is `N-club` with its 5 seeds' predictions averaged (`N-club-avg`), whatever F2 – F5 show.
+    `L-club` stays in every results table as the tied linear twin, and the report says openly that
+    the gain comes from the club and fit features, not from the network.
 
 - **D31. Experiment names in the hand-in, and notebook polish** (2026-12-02, team decision):
   - **Why:** the course worksheet already uses E1 – E9 for its exercises, so our E1 – E7 were

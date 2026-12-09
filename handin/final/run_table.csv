@@ -1,0 +1,18 @@
+run,model,reference,change,epochs,train MSE,val MSE (mean ± std),seeds
+M1 model,linear,-,guide's R0: the M1 model on the full data (linear regression on F0),-,0.0724,0.0767,-
+L-flag,linear,M1 model,+ subs_flag,-,0.0721,0.0735,-
+L-club,linear,L-flag,+ club and fit features,-,0.0636,0.0666,-
+L-EA,linear,L-club,+ EA FC ratings,-,0.0611,0.0667,-
+L-roles,linear,L-club,+ role-level competition (EA roles),-,0.0635,0.0666,-
+L-lasso,linear,L-EA,"Lasso (alpha 0.01, chosen inside the training seasons)",-,0.0647,0.0678,-
+R0,network,M1 model,"network (2 x 32, ReLU, sigmoid) instead of linear regression",20.8,0.06859,0.0767 ± 0.0007,42 43 44 45 46
+C-shuffle,network,R0,control: training labels shuffled,2.4,0.07677,0.0775 ± 0.0004,42 43 44 45 46
+size-267,network,R0,training rows: random 267 of 1576 (draw d uses seed 42 + d),28.0,0.06591,0.0778 ± 0.0035,42 43 44 45 46
+size-394,network,R0,training rows: random 394 of 1576 (draw d uses seed 42 + d),24.8,0.06756,0.0775 ± 0.0032,42 43 44 45 46
+size-788,network,R0,training rows: random 788 of 1576 (draw d uses seed 42 + d),23.4,0.06807,0.0785 ± 0.0023,42 43 44 45 46
+size-1182,network,R0,training rows: random 1182 of 1576 (draw d uses seed 42 + d),25.2,0.06802,0.0773 ± 0.0018,42 43 44 45 46
+size-1576,network,R0,training rows: random 1576 of 1576 (draw d uses seed 42 + d),20.8,0.06859,0.0767 ± 0.0007,42 43 44 45 46
+N-flag,network,R0,+ subs_flag,22.2,0.06695,0.0747 ± 0.0014,42 43 44 45 46
+N-club,network,N-flag,+ club and fit features,10.4,0.05993,0.0678 ± 0.0010,42 43 44 45 46
+N-EA,network,N-club,+ EA FC ratings,5.6,0.05999,0.0678 ± 0.0006,42 43 44 45 46
+N-roles,network,N-club,+ role-level competition (EA roles),8.8,0.06054,0.0678 ± 0.0006,42 43 44 45 46

@@ -1,22 +1,19 @@
 """Zip the milestone 2 hand-in: handin/milestone2.zip (Plan.md, M2.12).
 
-Run from the repository root, after ``python -m src.pipelines.export_milestone2`` and after the
-report has been exported to PDF:
+Run from the repository root, after ``python -m src.pipelines.export_milestone2``:
 
     python -m src.pipelines.package_milestone2
 
-The zip holds one folder, ``arab_favela_milestone2/``, with everything needed to read the report and
-rerun the notebook without our repository: the executed notebook, the report (PDF), the run logs
-and the small CSVs in ``data/`` that the notebook reads, plus a short README.txt.
+The zip holds one folder, ``arab_favela_milestone2/``, with everything needed to rerun the notebook
+without our repository: the executed notebook, the run logs and the small CSVs in ``data/`` that the
+notebook reads, plus a short README.txt. The report (PDF) is submitted separately, not in the zip.
 
 The zip contains exported data, so it is git-ignored (``handin/*.zip``) and goes only to the course.
-The script stops if a file is missing, and warns (without stopping) if the report still has a
-placeholder or the PDF is older than the Word file it was exported from.
+The script stops if a file is missing.
 """
 
 from __future__ import annotations
 
-import re
 import sys
 import zipfile
 from pathlib import Path
@@ -26,16 +23,15 @@ HANDIN = ROOT / "handin" / "milestone2"
 NAME = "arab_favela_milestone2"
 OUT = ROOT / "handin" / "milestone2.zip"
 
-FILES = [f"{NAME}.ipynb", f"{NAME}.pdf", "run_log.csv", "run_log_not_shown.csv", "run_table.csv"]
+FILES = [f"{NAME}.ipynb", "run_log.csv", "run_log_not_shown.csv", "run_table.csv"]
 
 README = f"""Arab Favela - milestone 2
 
-{NAME}.pdf      the report
-{NAME}.ipynb    the executed notebook, in the guide's six sections
-run_log.csv              every network run in the notebook: hyperparameters, seeds, results
-run_log_not_shown.csv    two further runs mentioned in the report but not shown in the notebook
-run_table.csv            all runs in one table (notebook section 4.10)
-data/                    the small CSV files the notebook reads (exported from the raw sources)
+{NAME}.ipynb  the executed notebook, in the guide's six sections
+run_log.csv                   every network run in the notebook: hyperparameters, seeds, results
+run_log_not_shown.csv         two further runs mentioned in the report but not shown in the notebook
+run_table.csv                 all runs in one table (notebook section 4.10)
+data/                         the small CSV files the notebook reads (exported from the raw sources)
 
 To rerun: open the notebook from this folder and run all (about 1.5 minutes on a laptop CPU).
 It needs numpy, pandas, matplotlib, scikit-learn and PyTorch (all available in Colab), and reads
@@ -44,21 +40,6 @@ only the files in data/. Tested with Python 3.12, PyTorch 2.15, scikit-learn 1.9
 Code that builds data/ from the raw sources:
 https://github.com/msuleiman28/Deep-Learning-Scouting (branch milestone2-data)
 """
-
-
-def report_warnings() -> list[str]:
-    """Return warnings about the report: placeholders left in it, or a PDF older than the .docx."""
-    warnings = []
-    docx, pdf = HANDIN / f"{NAME}.docx", HANDIN / f"{NAME}.pdf"
-    if docx.exists():
-        xml = zipfile.ZipFile(docx).read("word/document.xml").decode()
-        text = re.sub(r"<[^>]+>", "", xml)
-        for placeholder in ("TO BE COMPLETED", "TODO", "TBD"):
-            if placeholder in text:
-                warnings.append(f"the report still contains '{placeholder}'")
-        if pdf.exists() and pdf.stat().st_mtime < docx.stat().st_mtime:
-            warnings.append(f"{pdf.name} is older than {docx.name}: export the PDF again")
-    return warnings
 
 
 def main() -> None:
@@ -78,8 +59,6 @@ def main() -> None:
         for info in z.infolist():
             print(f"{info.file_size:>10,}  {info.filename}")
     print(f"\nWrote {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1e6:.1f} MB)")
-    for w in report_warnings():
-        print(f"WARNING: {w}")
 
 
 if __name__ == "__main__":

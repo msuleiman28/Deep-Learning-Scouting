@@ -44,22 +44,28 @@ Tasks have no fixed owners: anyone can work on any task in
 
 ## Current scope
 
-See [Plan.md](Plan.md). Milestone 1 is the join, the label, the baselines,
-and **one clustering: player roles**, on Wyscout 2017/18 with a small model.
+See [Plan.md](Plan.md). Milestone 1 (the join, the label, the baselines and
+player-role clustering on Wyscout 2017/18) is handed in.
 
-- **EA FC in milestone 1** is a light add-on (decision D12): an outside check
-  on the role clusters and optional baseline features. No milestone 1
-  deliverable may depend on it.
-- **After milestone 1,** a multi-season dataset supports a larger neural fit
-  model. It uses Transfermarkt, Understat and EA FC player features, both
-  approved by the professor (decisions D8, D11): ~1,950 transfers with
-  Understat, ~2,800 with EA FC (big-5 selling clubs).
-- **Then:** team-style features and clustering, team weakness, and the final
-  evaluation.
+- **Milestone 2 (current):** the multi-season dataset (2,865 transfers,
+  big-5 selling clubs, time-based split), leakage checks, baselines, a
+  verified PyTorch MLP, and single-change experiments. The tasks M2.1 – M2.12
+  and the rubric are in Plan.md.
+- **First experiment (decision D17, from the professor):** the data-size
+  verdict. Train on growing subsets of the training data to find out whether
+  we are short of data or short of a model, before Lasso or new features.
+- **Player features:** Transfermarkt first, then EA FC (D11). Understat
+  (D8) only if it improves validation.
+- **Later milestones:** team-style features and clustering, team weakness,
+  the player–team fit model, ranking, and the final evaluation.
 
 Rules:
 - Test data is used only for the final evaluation; all choices are made on
   training/validation data.
+- One change per experiment, 5 seeds each; a gain smaller than the seed
+  spread counts as no gain.
+- Keep API keys and tokens (e.g. Kaggle) out of notebooks, outputs, reports
+  and Git.
 - EA FC features use each player's latest update on or before 15 May before
   the transfer window.
 - Never scrape Understat, and never commit or redistribute raw data (Understat,

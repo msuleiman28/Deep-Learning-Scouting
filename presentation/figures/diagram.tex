@@ -1,0 +1,51 @@
+% The model in one diagram, used on slide 4 of the talk (natural size) and in the poster's model
+% block (scaled). Compile: tectonic diagram.tex  ->  diagram.pdf
+% Architecture from the final notebook: 29 inputs, 2 hidden layers of 32 (ReLU), sigmoid output,
+% 2,049 weights per network, 5 seeds' predictions averaged (sections 3.3 and 4.11).
+\documentclass[11pt,border=2pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta}
+
+\definecolor{teamcolor}{RGB}{31,78,121}
+\definecolor{cvorange}{RGB}{230,126,34}
+\definecolor{cvgreen}{RGB}{39,150,96}
+\definecolor{cvgray}{RGB}{120,120,120}
+\definecolor{figblue}{HTML}{2F6FB0}
+\definecolor{ink}{HTML}{23373B}
+\tikzset{
+  box/.style={draw=teamcolor,fill=teamcolor!8,rounded corners=2pt,align=flush center,font=\small,inner sep=4pt,text=ink},
+  obox/.style={draw=cvorange,fill=cvorange!12,rounded corners=2pt,align=flush center,font=\small,inner sep=4pt,text=ink},
+  gbox/.style={draw=cvgreen,fill=cvgreen!12,rounded corners=2pt,align=flush center,font=\small,inner sep=4pt,text=ink},
+  arr/.style={-{Stealth[length=2mm]},thick,cvgray},
+  neuron/.style={circle,fill=figblue!70,inner sep=1.6pt},
+}
+
+\begin{document}
+\begin{tikzpicture}
+  \node[box,text width=3.7cm] (p) at (0,1.05) {\textbf{The player}, last season\\[0.3mm]\footnotesize minutes share, age, value, goals, position};
+  \node[obox,text width=3.7cm] (c) at (0,-1.05) {\textbf{The club he joins}\\[0.3mm]\footnotesize strength step, his value rank in his position, value vs the squad};
+  % the network: 29 inputs -> 32 -> 32 -> 1 (the circles are illustrative)
+  \begin{scope}[shift={(3.2,0)}]
+    \foreach \i in {1,...,6} \node[neuron] (a\i) at (0,1.375-\i*0.393) {};
+    \foreach \i in {1,...,5} \node[neuron] (b\i) at (1.0,1.18-\i*0.393) {};
+    \foreach \i in {1,...,5} \node[neuron] (d\i) at (2.0,1.18-\i*0.393) {};
+    \node[neuron,fill=cvgreen] (o) at (3.0,0) {};
+    \foreach \i in {1,...,6} \foreach \j in {1,...,5} \draw[figblue!35,line width=0.3pt] (a\i) -- (b\j);
+    \foreach \i in {1,...,5} \foreach \j in {1,...,5} \draw[figblue!35,line width=0.3pt] (b\i) -- (d\j);
+    \foreach \i in {1,...,5} \draw[figblue!35,line width=0.3pt] (d\i) -- (o);
+    \node[font=\footnotesize,text=cvgray] at (0,-1.4) {29 in};
+    \node[font=\footnotesize,text=cvgray] at (1.45,-1.4) {2 $\times$ 32 ReLU};
+    \node[font=\footnotesize,text=cvgray] at (3.2,-1.4) {sigmoid};
+    \node[font=\footnotesize,align=center,text=ink] at (1.5,1.55) {\textbf{small network}, 5 seeds averaged};
+  \end{scope}
+  \draw[arr] (p.east) -- (3.0,0.3);
+  \draw[arr] (c.east) -- (3.0,-0.3);
+  \node[gbox,text width=2.2cm] (y) at (8.15,0) {\textbf{playing-time share}\\[0.3mm]\footnotesize from 0 to 1};
+  \node[box,text width=2.2cm] (r) at (11.0,0) {\textbf{order the club's candidates}};
+  \draw[arr] (o) -- (y);
+  \draw[arr] (y) -- (r);
+\end{tikzpicture}
+\end{document}

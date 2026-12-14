@@ -209,8 +209,8 @@ pattern: the notebook reads only `handin/final/data/`, built by `python -m src.p
 | F5 One worked scouting example: centre-backs for Chelsea, summer 2022 (D34; notebook 7) | ✅ `src/pipelines/build_scouting_example.py`, 11 leakage checks (mutation-tested: 7 deliberate leaks all caught) |
 | F6 Final model retrained with the fixed seeds, checkpoint saved; one test evaluation (D33) | ✅ `handin/final/checkpoints/n_club_final.pt` (loaded if present, else retrained identically); test MSE 0.0628 vs 0.0719 for the bar (−0.0091, CI −0.0141 to −0.0041); Spearman 0.36 |
 | F7 Final notebook `handin/final/arab_favela_final.ipynb`: clean, conclusions, limitations | ✅ 119 cells, ~1.5 min, restart-and-run-all clean; `export_final`, `package_final` |
-| F8 Milestone 2 feedback | ⏳ not arrived |
-| F9 A3 poster and 8 slides | ⏳ waiting for the team's guidelines |
+| F8 Milestone 2 feedback | ✅ arrived and answered (2026-12-13), in the poster and the slides. (1) Train 1,854 vs data-size curve 1,576: the other 278 rows are the fixed early-stopping set (notebook 3.3); now said on slide 3 and the poster. (2) N-club and L-club tie within noise, and the linear one is easier to explain: we keep `N-club-avg` as the final model (D32, chosen before the test) but recommend the linear twin for stakeholders (slide 7, poster). (3) Spearman windows: summer = May – Dec (n = 429, 0.384), winter = Jan – Feb (n = 96, 0.200, too few to trust); on slide 5 and the poster. The notebook 4.12 text said "June – October", now fixed to "May – December" (markdown only, no re-run). (4) Goalkeepers: only one plays, so the squad features may mean something else for them. Not checked; stated as a limitation (slide 7, poster, §9) |
+| F9 A3 poster and 8 slides | ✅ final (2026-12-14), on the course templates: `presentation/teamArabFavela_talk.pdf` (8 slides, 8 min, Yuri speaks all; script in `presentation/talk/script.md`) and `presentation/teamArabFavela_poster.pdf` (A1 page, printed on A3; 474 words, all text ≥ 12 pt on A3). Figures re-plotted from a copy of the final notebook (`presentation/scripts/`), numbers from its outputs. Example on slide 3 and the poster: Cucurella (predicted 0.50, played 0.49; notebook 7). His inputs are read from the notebook's `data` table, not printed in a cell (noted in `talk.tex`). Slide 6 lists all 9 Chelsea signings (MAE 0.08) so the example isn't cherry-picked. README rewritten for the final model. Due Mon 14 Dec 23:59 on Moodle; talk Wed 16 Dec, slot 5. Left: rehearsal with a timer, merge `final-submission` into `main` (the QR code points to the repo) |
 
 ### Later milestones (in this order) — pending the professor's view on scope
 
@@ -1346,6 +1346,9 @@ more than the spread of the validation scores. The milestone 1 version
   possession**, not only the player (D14): e.g. Kanté shares a role with
   Busquets. Midfielder roles are the least stable (ARI 0.79). Possession-
   adjusted stats are a possible improvement.
+- **Goalkeepers:** only one plays, so "value vs the squad" and "value rank in
+  his position" may mean something different for them than for outfield
+  players. Not checked per position; stated on the poster and slide 7 (F8).
 - The squad features use season S's squad. Removing the players who had
   left before the transfer gave no gain (D30), and new arrivals are never
   counted as competition.

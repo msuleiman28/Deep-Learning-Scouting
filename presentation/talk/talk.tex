@@ -1,0 +1,220 @@
+% =====================================================
+% Team Arab Favela: final project talk (8 minutes, 8 slides). Built on the course talk template.
+% Compile: tectonic talk.tex   (or pdflatex; Overleaf works). Figures: ../figures/, made by
+% ../scripts/make_figures.py from the final notebook. Every number is printed in
+% handin/final/arab_favela_final.ipynb; the comment next to it names the section.
+% Speaker for every slide: Yuri.
+% =====================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+\usepackage{qrcode}
+\usetikzlibrary{positioning,arrows.meta,calc}
+\graphicspath{{../figures/}}
+
+\definecolor{teamcolor}{RGB}{31,78,121}
+\definecolor{cvorange}{RGB}{230,126,34}
+\definecolor{cvgreen}{RGB}{39,150,96}
+\definecolor{cvgray}{RGB}{120,120,120}
+\definecolor{figblue}{HTML}{2F6FB0}
+\setbeamercolor{frametitle}{bg=teamcolor,fg=white}
+\setbeamercolor{progress bar}{fg=orange,bg=orange!20}
+\setbeamercolor{alerted text}{fg=cvorange}
+\metroset{progressbar=frametitle,numbering=fraction}
+
+% the diagram styles of the course slides
+\tikzset{
+  box/.style={draw=teamcolor,fill=teamcolor!8,rounded corners=2pt,align=flush center,font=\small,inner sep=4pt},
+  obox/.style={draw=cvorange,fill=cvorange!12,rounded corners=2pt,align=flush center,font=\small,inner sep=4pt},
+  gbox/.style={draw=cvgreen,fill=cvgreen!12,rounded corners=2pt,align=flush center,font=\small,inner sep=4pt},
+  arr/.style={-{Stealth[length=2mm]},thick,cvgray},
+  neuron/.style={circle,fill=figblue!70,inner sep=1.6pt},
+}
+
+\title{Predicting how much a new signing will play}
+\subtitle{If a club signs this player, how much will he play? On a season the model never saw,
+  it predicts this with 12.7\% less error than the best simple baseline.}
+\author{Team Arab Favela\\Mohammed Suleiman, Kareem Elshamy, Hussein Serageldin, Yuri Santos Lage}
+\date{Deep Learning, AIT-Budapest \quad Week 14}
+
+\begin{document}
+
+% ---- 1. TITLE AND HOOK (0:30) ----------------------------------------
+% Speaker: Yuri. "Every summer, a club has a shortlist for one place in the team. It wants to know:
+% if we sign him, will he actually play? That is our question, and we built a network to answer it."
+\begin{frame}
+  \titlepage
+\end{frame}
+
+% ---- 2. THE PROBLEM (1:00) -------------------------------------------
+% Speaker: Yuri. Who has the problem (a club choosing between signings), why it matters (almost a
+% third of signings play under a quarter of the minutes), the label, and what the model is NOT.
+% Numbers: 31.2% = 0.312, the share of test-season labels below 0.25 (notebook 2.2).
+\begin{frame}{Almost one in three signings plays under a quarter of the minutes}
+  \begin{columns}[c]
+    \column{0.5\textwidth}
+    \begin{itemize}
+      \item A club weighs \textbf{several possible signings} for one place
+      \item Latest season: \textbf{31.2\%} played under a quarter of the minutes
+      \item We predict his \textbf{share of league minutes} in his first 12 months
+      \item \alert{It doesn't say whom to sign}: it never sees the price or whether he's for sale
+    \end{itemize}
+    \column{0.47\textwidth}
+    \centering
+    \includegraphics{talk_label_hist}
+  \end{columns}
+\end{frame}
+
+% ---- 3. THE DATA (1:00) ----------------------------------------------
+% Speaker: Yuri. Where from (Transfermarkt, ClubElo), how much (2,865 transfers, 1,755 players,
+% nine seasons), the split by time (like a scout: learn from the past, predict the next window),
+% and one real row: Cucurella. Numbers: notebook 2.1 (sizes), 3.3 (1,576 rows to fit + 278 fixed
+% early-stopping rows = the 1,854 training transfers; the data-size curve goes up to 1,576),
+% 7 (prediction 0.50 and outcome 0.49 in the table of Chelsea's real transfers). Cucurella's inputs
+% are NOT printed in a notebook cell: they are read from the notebook's own `data` table
+% (presentation/build/figure_data.pkl, row Brighton -> Chelsea 2022-08-05): prev_share_tm 0.904,
+% exp(log_mv) EUR 28.0m, dest_pos_mv_rank 0.556, elo_step 138.94, y 0.491.
+\begin{frame}{2,865 transfers out of the big five leagues, split by season}
+  \begin{columns}[c]
+    \column{0.45\textwidth}
+    \centering
+    \includegraphics{talk_split_bars}
+    \column{0.52\textwidth}
+    \small
+    \begin{itemize}
+      \item \textbf{Source}: Transfermarkt (minutes, values), ClubElo (strength)
+      \item \textbf{Split by time}: each season in one set; test used once
+      \item \textbf{Train}: 1,576 rows to fit + 278 for early stopping
+    \end{itemize}
+    \vspace{1mm}
+    \begin{tikzpicture}
+      \node[box,text width=6.9cm,align=flush left,font=\footnotesize] {%
+        \textbf{One example:} Marc Cucurella, Brighton $\rightarrow$ Chelsea, Aug.\ 2022\\[0.5mm]
+        \begin{tabular}{@{}ll@{}}
+          played last season & 90\% of Brighton's minutes \\
+          market value & \texteuro 28m \\
+          worth more than & 56\% of Chelsea's defenders \\
+          club strength & a step up of 139 Elo \\
+          \midrule
+          \textbf{predicted / played} & \textbf{0.50 / 0.49} at Chelsea \\
+        \end{tabular}};
+    \end{tikzpicture}
+  \end{columns}
+\end{frame}
+
+% ---- 4. THE MODEL (1:30) ---------------------------------------------
+% Speaker: Yuri. Milestones 1 and 2: with player features only, nothing beat "predict the average",
+% and the data-size curve was flat (from 50% to 100% of the rows, validation MSE fell by only
+% 0.0012 / 0.0018, less than twice the spread between draws; notebook 4.2): short of information,
+% not of rows. The missing information was the club he joins. Architecture: notebook 3.3 and 4.11
+% (29 inputs, 2 hidden layers of 32, sigmoid output, 2,049 weights, 5 seeds averaged).
+\begin{frame}{The missing piece was the club he joins, not more data}
+  \centering
+  \includegraphics{diagram}
+
+  \vspace{5mm}
+  \raggedright
+  With player features only, \textbf{doubling the training data} cut the error by just
+  \mbox{0.0012 -- 0.0018}: we were short of \textbf{information}, not of rows. So we added what the club knows: its strength
+  and how the player compares with the squad he joins.
+\end{frame}
+
+% ---- 5. RESULTS (2:00) -----------------------------------------------
+% Speaker: Yuri. The test season: 525 transfers after 2022/23, evaluated once, after every choice
+% was made on validation (D33). Error: 0.0628 vs 0.0719 for the score to beat (-12.7%; paired
+% difference -0.0091, 95% CI -0.0141 to -0.0041). Ordering: Spearman 0.361 vs 0.268 for the
+% player-only network. Say it openly: the linear model with the same inputs ties (0.0642, 0.350),
+% so the gain comes from the features, not from the network. Spearman is over the whole test
+% season; per transfer window (summer = May - December, winter = January - February): summer
+% 0.384 (n = 429), winter 0.200 (n = 96, interval reaches zero: too few transfers to trust).
+% Notebook sections 4.12, 5 and 8.
+\begin{frame}{Club features cut test error by 12.7\%, and a linear model does as well}
+  \centering
+  \includegraphics{talk_test_results}
+
+  \small
+  \textbf{Test}: 525 transfers after 2022/23, untouched until one final run\\
+  Vs the score to beat: $-0.0091$ (95\% CI $-0.0141$ to $-0.0041$). \alert{The gain is the features.}\\
+  Per window: summer (May -- Dec, n = 429) 0.384; winter (Jan -- Feb, n = 96) 0.200, too noisy
+\end{frame}
+
+% ---- 6. WHAT FAILED (1:00) -------------------------------------------
+% Speaker: Yuri. The question: "if Chelsea signed this centre-back on 1 July 2022, how much would he
+% play?", for 327 candidates, in the validation season. The top 10 are stars (van Dijk, Skriniar,
+% Marquinhos, ...): it says who would play, not who is for sale. Only Diego Carlos moved that
+% window. The table: all 9 players Chelsea really signed that season (any position), predicted vs
+% played; mean absolute error 0.08, Spearman 0.87, but 9 players are an anecdote. Notebook section 7.
+\begin{frame}{It predicts minutes, not who is for sale: Chelsea's top 10 were stars}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \centering
+    \includegraphics{talk_chelsea}
+    \column{0.38\textwidth}
+    \footnotesize
+    \textbf{All 9 players Chelsea signed}\\[1mm]
+    % notebook 7: "every real validation transfer to Chelsea FC (any position), with the final
+    % model's prediction" (cell 111); orange = the 3 centre-backs in the plot
+    {\renewcommand{\arraystretch}{0.9}\begin{tabular}{@{}lrr@{}}
+      \toprule
+      player & predicted & played \\
+      \midrule
+      Sterling & 0.50 & 0.56 \\
+      \textcolor{cvorange}{Koulibaly} & 0.42 & 0.53 \\
+      Cucurella & 0.50 & 0.49 \\
+      \textcolor{cvorange}{Fofana} & 0.32 & 0.37 \\
+      Aubameyang & 0.25 & 0.17 \\
+      Zakaria & 0.28 & 0.13 \\
+      \textcolor{cvorange}{Badiashile}$^*$ & 0.43 & 0.36 \\
+      João Félix & 0.37 & 0.26 \\
+      Gusto & 0.30 & 0.25 \\
+      \bottomrule
+    \end{tabular}}\\[1mm]
+    Mean abs.\ error 0.08: \alert{an anecdote}\\[0.5mm]
+    {\scriptsize $^*$at his January date (plot, 1 July: 0.34)}
+  \end{columns}
+\end{frame}
+
+% ---- 7. LESSONS AND NEXT STEPS (0:30) --------------------------------
+% Speaker: Yuri. Numbers: sd of predictions 0.116 vs 0.267 for the real shares (test, notebook 6);
+% goalkeepers MSE 0.104 and clubs without squad data 0.088 on test (notebook 6).
+% Professor's feedback: the two models tie, so for people without ML experience the linear twin
+% is the one to show: same accuracy, easier to explain. We kept the network as the final model
+% because the rule was fixed before the test run (D32). Goalkeepers: only one plays, so the squad
+% features may mean something different for them; we have not checked it (a limitation).
+\begin{frame}{The right information beat more data and a bigger model}
+  \begin{columns}[T]
+    \column{0.48\textwidth}
+    \textbf{What we learned}
+    \begin{itemize}
+      \item More rows didn't help; \textbf{the club} did
+      \item The network \textbf{ties} a linear model: for stakeholders, \textbf{use the linear one}
+      \item \textbf{Trust the order, not the number}: predictions squeeze to the middle (sd 0.116 vs 0.267)
+    \end{itemize}
+    \column{0.48\textwidth}
+    \textbf{Next steps}
+    \begin{itemize}
+      \item The squad \textbf{at the window}, with new arrivals
+      \item Injury and manager data
+      \item Filter by price and availability first
+      \item \textbf{Goalkeepers}: only one plays, so squad features may mean something else (not checked)
+    \end{itemize}
+  \end{columns}
+\end{frame}
+
+% ---- 8. THANK YOU (0:30) ---------------------------------------------
+\begin{frame}{Thank you!}
+  \begin{columns}[c]
+    \column{0.6\textwidth}
+    \Large Questions?\\[6mm]
+    \normalsize Mohammed Suleiman, Kareem Elshamy,\\Hussein Serageldin, Yuri Santos Lage\\[4mm]
+    \small If a club signs him, how much will he play? \textbf{Trust the order, not the number.}
+    \column{0.36\textwidth}
+    \centering
+    \qrcode[height=3.2cm]{https://github.com/msuleiman28/Deep-Learning-Scouting}\\[2mm]
+    \footnotesize\texttt{github.com/msuleiman28/\\Deep-Learning-Scouting}
+  \end{columns}
+\end{frame}
+
+\end{document}

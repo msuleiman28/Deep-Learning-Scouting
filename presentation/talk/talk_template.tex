@@ -1,0 +1,37 @@
+% =====================================================
+% Deep Learning: final project talk template (8 minutes, 8 slides)
+% Replace everything in [square brackets].
+% Compile with pdflatex (Overleaf works). Put images in the folder img/.
+% =====================================================
+\documentclass[aspectratio=169,11pt]{beamer}
+\usetheme{metropolis}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tikz}
+
+\definecolor{teamcolor}{RGB}{31,78,121}   % change to your team colour
+\setbeamercolor{frametitle}{bg=teamcolor,fg=white}
+\setbeamercolor{progress bar}{fg=orange,bg=orange!20}
+\metroset{progressbar=frametitle,numbering=fraction}
+
+% a grey box that says "put your picture here"; delete it when you add a real image
+\newcommand{\placeholder}[3]{\tikz\node[draw=gray,dashed,fill=gray!8,minimum width=#1,minimum height=#2,text width=#1,align=center,font=\small,text=gray]{#3};}
+
+\title{[Project title: say what it does, not what it is called]}
+\subtitle{[One sentence: the problem and your result]}
+\author{Team [XX]: [Name 1], [Name 2], [Name 3], [Name 4]}
+\date{Deep Learning \quad Week 14}
+
+\begin{document}
+
+% ---- 1. TITLE AND HOOK (0:30) ----------------------------------------
+\begin{frame}
+  \titlepage
+\end{frame}
+
+\begin{frame}{[Message title]}
+  \centering
+  \placeholder{11cm}{4.2cm}{one diagram: input $\rightarrow$ model $\rightarrow$ output}
+\end{frame}
+
+\end{document}

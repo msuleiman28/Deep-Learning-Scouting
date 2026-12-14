@@ -1,0 +1,126 @@
+% =====================================================
+% Team Arab Favela: final project poster. Built on the course poster template.
+% The poster is PRINTED ON A3. It is designed on the A1 page (same shape), so it scales down to A3
+% exactly: 25 pt here becomes about 12.5 pt on A3.
+% Compile: tectonic poster.tex   (or pdflatex). Figures: ../figures/, made by
+% ../scripts/make_figures.py from the final notebook. Every number is printed in
+% handin/final/arab_favela_final.ipynb (section named in the comments).
+% =====================================================
+\documentclass[25pt,a1paper,portrait,margin=0mm,innermargin=15mm,blockverticalspace=6mm,colspace=12mm,subcolspace=8mm]{tikzposter}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{qrcode}
+\graphicspath{{../figures/}}
+
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{teamcolor}{RGB}{31,78,121}
+\definecolor{cvorange}{RGB}{230,126,34}
+\definecolor{ink}{HTML}{23373B}
+\definecolorstyle{TeamStyle}{}{
+  \colorlet{backgroundcolor}{white}
+  \colorlet{framecolor}{teamcolor}
+  \colorlet{titlefgcolor}{white}
+  \colorlet{titlebgcolor}{teamcolor}
+  \colorlet{blocktitlebgcolor}{teamcolor}
+  \colorlet{blocktitlefgcolor}{white}
+  \colorlet{blockbodybgcolor}{white}
+  \colorlet{blockbodyfgcolor}{black}
+  \colorlet{innerblocktitlebgcolor}{white}
+  \colorlet{innerblocktitlefgcolor}{black}
+  \colorlet{innerblockbodybgcolor}{white}
+  \colorlet{innerblockbodyfgcolor}{black}
+  \colorlet{notefgcolor}{black}
+  \colorlet{notebgcolor}{white}
+  \colorlet{notefrcolor}{teamcolor}
+}
+\usetheme{Default}
+\usecolorstyle{TeamStyle}
+
+\title{\parbox{0.9\linewidth}{\centering How much will a new signing play?}}
+\author{{\normalsize Team Arab Favela: Mohammed Suleiman, Kareem Elshamy, Hussein Serageldin, Yuri Santos Lage \quad Deep Learning, AIT-Budapest, 2026}}
+\institute{}
+
+% a big number with a short label under it
+\newcommand{\stat}[2]{{\centering{\Huge\textbf{#1}}\\[1mm]\normalsize #2\par}}
+
+\begin{document}
+
+\maketitle[titletotopverticalspace=10mm,titletoblockverticalspace=8mm]
+
+% ---- THE TAKEAWAY: one sentence, under the title ----
+% -12.7%: final model vs the score to beat, test (notebook 8, key numbers)
+\block{}{\centering\Large\textbf{Knowing the club he joins, a small network predicts how much a new
+signing will play with 12.7\% less error than the best simple baseline, on a season it never saw.}}
+
+\begin{columns}
+  \column{0.5}
+  % 31.2% = 0.312, test-season labels below 0.25 (notebook 2.2); Cucurella: pred/played notebook 7, inputs from the notebook's data table (see talk.tex slide 3)
+  \block{The problem}{
+    A club choosing between signings asks: \textbf{if we sign him, how much will he play?}
+    Latest season: \textbf{31.2\%} played under a quarter of the minutes. We predict his
+    \textbf{share of league minutes} in 12 months. \textbf{It doesn't say whom to sign}:
+    it never sees the price or whether he's for sale.\par\vspace{2mm}
+    {\centering\begin{tikzpicture}
+      \node[draw=teamcolor,fill=teamcolor!8,rounded corners=4pt,inner sep=5mm,text width=0.86\linewidth,align=left] {%
+        \textbf{Example:} Cucurella, Brighton $\rightarrow$ Chelsea, 2022: played 90\% at Brighton,
+        worth more than 56\% of Chelsea's defenders.\\ We predicted \textbf{0.50}; he played \textbf{0.49}.};
+    \end{tikzpicture}\par}
+  }
+  \column{0.5}
+  % sizes: notebook 2.1; 1,576 rows to fit + 278 fixed early-stopping rows: notebook 3.3
+  \block{The data}{
+    \textbf{Transfermarkt} and \textbf{ClubElo}: 2,865 transfers out of big-five clubs, 1,755
+    players, \textbf{split by season}. Train: 1,576 rows to fit + 278 for early stopping.
+    Missing: injuries, managers, fees.\par\vspace{3mm}
+    {\centering\includegraphics{poster_split_bars}\par}
+  }
+\end{columns}
+
+% architecture: notebook 3.3, 4.11; data-size verdict: notebook 4.2
+\block{Our model}{
+  \begin{minipage}[c]{0.735\linewidth}
+    \centering\includegraphics[width=0.98\linewidth]{diagram}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.245\linewidth}
+    \textbf{Why the club?} With player features only, doubling the training data cut the error by
+    just \mbox{0.0012 -- 0.0018}: we were short of \textbf{information}, not of rows.
+  \end{minipage}
+}
+
+% test table: notebook section 5 (cells 96 - 97); key numbers: section 8; windows: 4.12 and 5
+\block{Results: club features beat the baselines; a linear model does as well}{
+  \begin{minipage}[c]{0.72\linewidth}
+    \centering\includegraphics{poster_test_results}
+  \end{minipage}\hfill
+  \begin{minipage}[c]{0.25\linewidth}
+    \stat{$-$12.7\%}{error vs the score to beat}\vspace{3mm}
+    \stat{0.361}{Spearman (player-only 0.268)}\vspace{3mm}
+    \stat{12.0\%}{of the variance: weak but real}\vspace{3mm}
+    {\centering\textbf{Test}: 525 transfers, used once\par}
+  \end{minipage}\\[3mm]
+  Spearman per window: summer (May -- Dec, n = 429) 0.384; winter (Jan -- Feb, n = 96) 0.200, too noisy.
+}
+
+\begin{columns}
+  \column{0.72}
+  % Chelsea: notebook 7; Aubameyang and the spread of predictions: notebook 6
+  \block{What failed, and what is next}{
+    \begin{itemize}
+      \item \textbf{Chelsea 2022:} its top 10 are stars, only one moved: \textbf{not who is for sale}.
+      \item \textbf{Aubameyang} (test): predicted 0.32, played 0.86: low squad value read as ``bench''.
+      \item \textbf{Goalkeepers:} one plays, so squad features may mean something else (not checked).
+      \item Predictions squeeze to the middle: \textbf{trust the order, not the number}.
+      \item \textbf{Next:} squad at the window, injuries, price filter; \textbf{linear twin for stakeholders}.
+    \end{itemize}
+  }
+  \column{0.28}
+  \block{Code}{
+    \centering
+    \qrcode[height=5cm]{https://github.com/msuleiman28/Deep-Learning-Scouting}\\[4mm]
+    github.com/msuleiman28/\\Deep-Learning-Scouting
+  }
+\end{columns}
+
+\end{document}

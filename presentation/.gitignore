@@ -1,0 +1,9 @@
+# Notebook copy, its data links and the variables dumped from it (derived from raw data: never commit)
+build/
+# LaTeX intermediates
+*.aux
+*.log
+*.nav
+*.out
+*.snm
+*.toc

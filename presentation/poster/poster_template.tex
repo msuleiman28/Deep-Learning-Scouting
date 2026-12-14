@@ -1,0 +1,106 @@
+% =====================================================
+% Deep Learning: final project poster template
+% The poster is PRINTED ON A3. It is designed on the A1 page (same shape), so it
+% scales down to A3 exactly. Just upload this PDF: it is printed 'fit to page' on A3.
+% Fonts: 25 pt here becomes about 12.5 pt on A3, which is fine.
+% Replace everything in [square brackets]. Put images in the folder img/.
+% Compile with pdflatex (Overleaf works).
+% =====================================================
+\documentclass[25pt,a1paper,portrait,margin=0mm,innermargin=15mm,blockverticalspace=9mm,colspace=12mm,subcolspace=8mm]{tikzposter}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{qrcode}
+
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{teamcolor}{RGB}{31,78,121}   % change to your team colour
+\definecolorstyle{TeamStyle}{}{
+  \colorlet{backgroundcolor}{white}
+  \colorlet{framecolor}{teamcolor}
+  \colorlet{titlefgcolor}{white}
+  \colorlet{titlebgcolor}{teamcolor}
+  \colorlet{blocktitlebgcolor}{teamcolor}
+  \colorlet{blocktitlefgcolor}{white}
+  \colorlet{blockbodybgcolor}{white}
+  \colorlet{blockbodyfgcolor}{black}
+  \colorlet{innerblocktitlebgcolor}{white}
+  \colorlet{innerblocktitlefgcolor}{black}
+  \colorlet{innerblockbodybgcolor}{white}
+  \colorlet{innerblockbodyfgcolor}{black}
+  \colorlet{notefgcolor}{black}
+  \colorlet{notebgcolor}{white}
+  \colorlet{notefrcolor}{teamcolor}
+}
+\usetheme{Default}
+\usecolorstyle{TeamStyle}
+
+\title{\parbox{0.9\linewidth}{\centering [Project title: say what it does]}}
+\author{Team [XX]: [Name 1], [Name 2], [Name 3], [Name 4] \quad Deep Learning, [university], 2026}
+\institute{}
+
+% a grey box that says "put your picture here"; delete it when you add a real image
+\newcommand{\placeholder}[2]{\tikz\node[draw=gray,dashed,fill=gray!8,minimum width=#1,minimum height=#2,text width=#1,align=center,text=gray]{#2 high: #1 wide picture};}
+\newcommand{\phbox}[3]{\tikz\node[draw=gray,dashed,fill=gray!8,minimum width=#1,minimum height=#2,text width=#1,align=center,text=gray]{#3};}
+
+\begin{document}
+
+\maketitle
+
+% ---- THE TAKEAWAY: one sentence, under the title ----
+\block{}{\centering\Large\textbf{[One sentence takeaway: e.g. ``A small fine-tuned CNN finds 9 of 10 defects, 20 times faster than a person.'']}}
+
+\begin{columns}
+  \column{0.5}
+  \block{The problem}{
+    [2 to 3 sentences. Who has the problem? Why does it matter? One number.]\\[5mm]
+    \centering\phbox{0.85\linewidth}{5cm}{a picture of the problem}
+  }
+  \column{0.5}
+  \block{The data}{
+    [Source, size, classes, train / validation / test split, what is missing.]\\[5mm]
+    \centering\phbox{0.85\linewidth}{5cm}{one or two real examples from your data}
+  }
+\end{columns}
+
+\block{Our model}{
+  \centering\phbox{0.9\linewidth}{5.5cm}{one diagram: input $\rightarrow$ model $\rightarrow$ output}\\[5mm]
+  \raggedright [One or two sentences: what you built and why this model.]
+}
+
+\block{Results}{
+  \begin{tikzfigure}
+    \phbox{0.9\linewidth}{10cm}{THE BIGGEST BLOCK: your main result figure, e.g. baseline vs your model}
+  \end{tikzfigure}
+  \vspace{6mm}
+  \begin{center}
+  \begin{tabular}{lr}
+    \toprule
+    model & [metric] \\
+    \midrule
+    {[baseline]} & [xx\%] \\
+    {[your model]} & \textbf{[xx\%]} \\
+    \bottomrule
+  \end{tabular}
+  \end{center}
+  [One sentence: the test set, never used in training.]
+}
+
+\begin{columns}
+  \column{0.66}
+  \block{What failed, and what is next}{
+    \begin{itemize}
+      \item {[One real failure case, and why]}
+      \item {[What you learned]}
+      \item {[What you would try next]}
+    \end{itemize}
+  }
+  \column{0.34}
+  \block{Code and demo}{
+    \centering
+    \qrcode[height=6cm]{https://github.com/your-team/your-project}\\[4mm]
+    \small [github.com/your-team/your-project]
+  }
+\end{columns}
+
+\end{document}

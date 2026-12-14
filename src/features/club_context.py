@@ -53,6 +53,26 @@ ELO_OVERRIDES: dict[int, str] = {
     985: "Man United",    # Manchester United
     1160: "Nimes",        # Nîmes Olympique
     2441: "AEK",          # AEK Athens
+    # Added for the multi-season clubs (M2.9, 2026-12-01): fuzzy matches rejected only for a low score
+    # or a close runner-up (e.g. FSV Frankfurt, Villarreal B), hand-checked against ClubElo's names.
+    # Left out on purpose: 2832 Gaziantep FK, whose ClubElo candidate "Gaziantepspor" is a different
+    # (dissolved) club.
+    4: "Nurnberg",        # 1.FC Nuremberg
+    24: "Ein Frankfurt",  # Eintracht Frankfurt (runner-up: Frankfurt FSV)
+    157: "Gent",          # KAA Gent
+    190: "FC Kobenhavn",  # FC Copenhagen
+    385: "For Sittard",   # Fortuna Sittard
+    605: "Aris",          # Aris Thessaloniki
+    653: "OFI",           # OFI Crete
+    1050: "Villarreal",   # Villarreal CF (runner-up: Villarreal B)
+    1304: "Heracles",     # Heracles Almelo
+    1421: "Reims",        # Stade Reims
+    2448: "Sp Gijon",     # Sporting Gijón
+    2696: "Kryliya Sovetov",  # Krylya Sovetov Samara
+    3008: "Hull",         # Hull City
+    3911: "Brest",        # Stade Brestois 29
+    6890: "Buyuksehyr",   # İstanbul Başakşehir
+    14171: "Evian Thonon Gaillard",  # Thonon Évian
 }
 
 # Generic tokens that carry no identity ("FC", "Calcio", ...); removed before comparing names.
